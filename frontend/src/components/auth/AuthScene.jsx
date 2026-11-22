@@ -121,7 +121,7 @@ export default function AuthScene({
       </header>
 
       {/* 3. Main Area: 3 Columns fitting viewport */}
-      <main className="grid grid-cols-[minmax(0,1fr)_minmax(460px,540px)_minmax(0,1fr)] gap-6 p-6 min-h-0 h-full relative z-20 overflow-hidden">
+      <main className="grid grid-cols-[1fr_minmax(340px,400px)_1fr] gap-6 p-6 min-h-0 h-full relative z-20 overflow-hidden">
         {/* Left Column: 3D Globe Scene */}
         <div className="min-h-0 h-full overflow-hidden p-6 relative flex flex-col items-center justify-between rounded-2xl border border-[#00ff41]/20 bg-[#04120b]/40 backdrop-blur-sm select-none">
           {!reducedMotion ? (

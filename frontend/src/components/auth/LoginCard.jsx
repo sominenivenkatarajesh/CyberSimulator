@@ -102,7 +102,7 @@ export default function LoginCard({
         transform: `perspective(1000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
         transition: 'transform 0.15s ease-out'
       }}
-      className={`relative w-full max-w-[540px] cyber-card-green-neon rounded-2xl px-10 py-6 flex flex-col justify-between font-mono select-none shadow-[0_0_40px_rgba(0,255,65,0.14)] ${
+      className={`relative w-full max-w-[390px] cyber-card-green-neon rounded-2xl px-7 py-5 flex flex-col justify-between font-mono select-none shadow-[0_0_35px_rgba(0,255,65,0.14)] ${
         cardShake ? 'animate-card-shake' : ''
       }`}
     >
@@ -157,41 +157,41 @@ export default function LoginCard({
         </div>
       )}
 
-      {/* Form with Balanced gap-4 */}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 my-2">
-        {/* Identifier Field: h-12, label 12px, text 14px */}
+      {/* Form with Balanced gap-3.5 */}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 my-2">
+        {/* Identifier Field: h-11, label 11px, text 13px */}
         <div className="space-y-1">
-          <label className="text-[#8899A6] block text-[12px] font-semibold uppercase tracking-wider">
+          <label className="text-[#8899A6] block text-[11px] font-semibold uppercase tracking-wider">
             Agent ID or Email
           </label>
           <div className="relative">
-            <User className="w-4 h-4 text-[#8899A6] absolute left-3.5 top-4" />
+            <User className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-3.5" />
             <input
               type="text"
               value={identifier}
               onChange={handleInputChange(setIdentifier)}
               placeholder="e.g. srajesh or agent@defense.io"
-              className="w-full h-12 pl-10 pr-4 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white text-[14px] placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_15px_rgba(0,255,65,0.35)] transition-all"
+              className="w-full h-11 pl-9 pr-3 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white text-[13px] placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_12px_rgba(0,255,65,0.35)] transition-all"
             />
           </div>
         </div>
 
-        {/* Password Field: h-12, label 12px, text 14px */}
+        {/* Password Field: h-11, label 11px, text 13px */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="text-[#8899A6] block text-[12px] font-semibold uppercase tracking-wider">
+            <label className="text-[#8899A6] block text-[11px] font-semibold uppercase tracking-wider">
               Password
             </label>
             <button
               type="button"
               onClick={() => onSwitchMode('forgot')}
-              className="text-[12px] text-[#00ff41] hover:underline"
+              className="text-[11px] text-[#00ff41] hover:underline"
             >
               Forgot password?
             </button>
           </div>
           <div className="relative">
-            <Lock className="w-4 h-4 text-[#8899A6] absolute left-3.5 top-4" />
+            <Lock className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-3.5" />
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
@@ -199,14 +199,14 @@ export default function LoginCard({
               onFocus={() => onPasswordFocusChange && onPasswordFocusChange(true)}
               onBlur={() => onPasswordFocusChange && onPasswordFocusChange(false)}
               placeholder="••••••••••••"
-              className="w-full h-12 pl-10 pr-10 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white text-[14px] placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_15px_rgba(0,255,65,0.35)] transition-all"
+              className="w-full h-11 pl-9 pr-9 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white text-[13px] placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_12px_rgba(0,255,65,0.35)] transition-all"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-3.5 text-[#8899A6] hover:text-[#00ff41] transition-colors"
+              className="absolute right-3 top-3 text-[#8899A6] hover:text-[#00ff41] transition-colors"
             >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
@@ -215,34 +215,34 @@ export default function LoginCard({
         <div className="flex items-center justify-between">
           <label
             onClick={() => setRememberMe(!rememberMe)}
-            className="flex items-center gap-2 cursor-pointer text-[12px] text-[#8899A6] hover:text-white transition-colors"
+            className="flex items-center gap-2 cursor-pointer text-[11px] text-[#8899A6] hover:text-white transition-colors"
           >
             {rememberMe ? (
-              <CheckSquare className="w-4 h-4 text-[#00ff41]" />
+              <CheckSquare className="w-3.5 h-3.5 text-[#00ff41]" />
             ) : (
-              <Square className="w-4 h-4 text-[#8899A6]" />
+              <Square className="w-3.5 h-3.5 text-[#8899A6]" />
             )}
             <span>Remember me</span>
           </label>
         </div>
 
-        {/* Primary Submit Button: h-12 */}
+        {/* Primary Submit Button: h-11 */}
         <div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-12 rounded-lg bg-[#00ff41] hover:bg-[#22ff6a] active:scale-[0.98] text-[#030806] font-mono font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(0,255,65,0.4)] cyber-btn-sweep transition-all disabled:opacity-50"
+            className="w-full h-11 rounded-lg bg-[#00ff41] hover:bg-[#22ff6a] active:scale-[0.98] text-[#030806] font-mono font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,255,65,0.4)] cyber-btn-sweep transition-all disabled:opacity-50"
           >
             {loading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Authenticating...</span>
               </>
             ) : (
               <>
                 <span>Sign In to Simulator</span>
-                <div className="w-5 h-5 rounded-full bg-[#030806] flex items-center justify-center text-[#00ff41]">
-                  <ArrowRight className="w-3 h-3" />
+                <div className="w-4 h-4 rounded-full bg-[#030806] flex items-center justify-center text-[#00ff41]">
+                  <ArrowRight className="w-2.5 h-2.5" />
                 </div>
               </>
             )}
