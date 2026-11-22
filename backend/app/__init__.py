@@ -49,13 +49,35 @@ def create_app():
     app.register_blueprint(leaderboard_bp, url_prefix='/api/leaderboard')
     app.register_blueprint(leaderboard_bp, url_prefix='/api', name='api_me')
 
-    # 5. Serve Vite Assets
+    # 5. Serve Vite Assets & Legacy Redirects
+    from flask import redirect
+
+    @app.route('/dashboard.html')
+    def redirect_dashboard():
+        return redirect('/dashboard', code=302)
+
+    @app.route('/index.html')
+    @app.route('/login.html')
+    def redirect_login():
+        return redirect('/login', code=302)
+
     if dist_folder.exists():
         @app.route('/assets/<path:filename>')
         def serve_assets(filename):
             return send_from_directory(str(dist_folder / 'assets'), filename)
 
         @app.route('/')
+        @app.route('/login')
+        @app.route('/register')
+        @app.route('/forgot')
+        @app.route('/dashboard')
+        @app.route('/courses')
+        @app.route('/simulators')
+        @app.route('/threat-map')
+        @app.route('/detection-lab')
+        @app.route('/profile')
+        @app.route('/leaderboard')
+        @app.route('/settings')
         def serve_index():
             return send_from_directory(str(dist_folder), 'index.html')
 
@@ -77,7 +99,7 @@ def create_app():
         if request.path.startswith('/api/'):
             return jsonify({'success': False, 'error': 'Not Found', 'message': 'The requested resource was not found.'}), 404
         if dist_folder.exists():
-            return send_from_directory(str(dist_folder), 'index.html')
+            return send_from_directory(str(dist_folder), 'index.html'), 200
         return jsonify({'success': False, 'error': 'Not Found', 'message': 'The requested resource was not found.'}), 404
 
     @app.errorhandler(429)

@@ -1,5 +1,6 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 
 // Convert lat/long to 3D sphere coordinate
@@ -13,87 +14,112 @@ function latLongToVector3(lat, lon, radius) {
   );
 }
 
-// Generate quadratic/cubic arc curve points above sphere
-function createArcCurve(p1, p2, altitude) {
-  const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+// Arc curve travelling toward the central shield area
+function createArcCurve(p1, target, altitude) {
+  const mid = new THREE.Vector3().addVectors(p1, target).multiplyScalar(0.5);
   const midLen = mid.length();
   mid.normalize().multiplyScalar(midLen + altitude);
-  return new THREE.QuadraticBezierCurve3(p1, mid, p2);
+  return new THREE.QuadraticBezierCurve3(p1, mid, target);
 }
 
-const ATTACK_ROUTES = [
-  { from: [55.75, 37.61], to: [40.71, -74.00], alt: 0.7, type: 'RANSOMWARE' },
-  { from: [39.90, 116.40], to: [51.50, -0.12], alt: 0.9, type: 'DDOS' },
-  { from: [-23.55, -46.63], to: [52.52, 13.40], alt: 0.8, type: 'WORM' },
-  { from: [35.68, 139.76], to: [37.77, -122.41], alt: 1.0, type: 'TROJAN' },
-  { from: [28.61, 77.20], to: [48.85, 2.35], alt: 0.75, type: 'BOTNET' }
+const ATTACK_SEEDS = [
+  { lat: 55.75, lon: 37.61, alt: 0.55, type: 'RANSOMWARE' },
+  { lat: 39.90, lon: 116.40, alt: 0.65, type: 'DDOS' },
+  { lat: -23.55, lon: -46.63, alt: 0.50, type: 'WORM' },
+  { lat: 35.68, lon: 139.76, alt: 0.70, type: 'BOTNET' },
+  { lat: 28.61, lon: 77.20, alt: 0.45, type: 'SQL INJECTION' }
 ];
 
-function SingleArc({ route, globeRadius, isTyping, authStatus, onBlocked }) {
+function SingleArc({ seed, globeRadius, isTyping, authStatus }) {
+  // Destination is near the front center shield (z > 0, x and y near 0)
   const curve = useMemo(() => {
-    const start = latLongToVector3(route.from[0], route.from[1], globeRadius);
-    const end = latLongToVector3(route.to[0], route.to[1], globeRadius);
-    return createArcCurve(start, end, route.alt);
-  }, [route, globeRadius]);
+    const start = latLongToVector3(seed.lat, seed.lon, globeRadius);
+    const target = new THREE.Vector3(
+      (Math.random() - 0.5) * 0.3,
+      (Math.random() - 0.5) * 0.3,
+      globeRadius * 0.95
+    );
+    return createArcCurve(start, target, seed.alt);
+  }, [seed, globeRadius]);
 
-  const points = useMemo(() => curve.getPoints(50), [curve]);
+  const points = useMemo(() => curve.getPoints(40), [curve]);
   const lineGeo = useMemo(() => new THREE.BufferGeometry().setFromPoints(points), [points]);
 
   const headRef = useRef();
   const progressRef = useRef(Math.random());
-  const isBlockedRef = useRef(false);
+  const [blocked, setBlocked] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const blockedPosRef = useRef(new THREE.Vector3());
 
   useFrame((state, delta) => {
-    const speed = (isTyping ? 0.35 : 0.18) * delta;
+    const speed = (isTyping ? 0.38 : 0.22) * delta;
     progressRef.current += speed;
 
-    if (progressRef.current > 0.6 && !isBlockedRef.current) {
-      isBlockedRef.current = true;
-      if (onBlocked) onBlocked(route.type);
+    if (progressRef.current >= 0.75 && !blocked) {
+      setBlocked(true);
+      setFlash(true);
+      setTimeout(() => setFlash(false), 250);
+      if (headRef.current) {
+        blockedPosRef.current.copy(headRef.current.position);
+      }
     }
 
-    if (progressRef.current >= 1) {
+    if (progressRef.current >= 1.0) {
       progressRef.current = 0;
-      isBlockedRef.current = false;
+      setBlocked(false);
     }
 
     if (headRef.current) {
-      const pos = curve.getPoint(progressRef.current);
+      const pos = curve.getPoint(Math.min(progressRef.current, 1.0));
       headRef.current.position.copy(pos);
     }
   });
 
-  const isGreen = authStatus === 'success' || isBlockedRef.current;
-  const color = isGreen ? '#00ff41' : '#ff2e63';
+  const isGreen = authStatus === 'success' || blocked;
+  const color = flash ? '#ffffff' : (isGreen ? '#00ff41' : '#ff2e63');
 
   return (
     <group>
-      {/* Flight Path Arc */}
+      {/* Arc Line */}
       <line geometry={lineGeo}>
         <lineBasicMaterial
           color={color}
           transparent
-          opacity={0.65}
+          opacity={blocked ? 0.4 : 0.75}
           blending={THREE.AdditiveBlending}
         />
       </line>
 
-      {/* Projectile Head */}
+      {/* Travelling Head Node */}
       <mesh ref={headRef}>
-        <sphereGeometry args={[0.045, 12, 12]} />
+        <sphereGeometry args={[flash ? 0.08 : 0.045, 12, 12]} />
         <meshBasicMaterial color={color} />
       </mesh>
+
+      {/* "BLOCKED" micro-label when hitting shield area */}
+      {blocked && (
+        <Html
+          position={[blockedPosRef.current.x, blockedPosRef.current.y + 0.15, blockedPosRef.current.z]}
+          center
+          distanceFactor={5.5}
+          pointerEvents="none"
+        >
+          <div className="px-1.5 py-0.5 rounded bg-[#030806]/90 border border-[#00ff41] text-[#00ff41] font-mono text-[8px] font-bold tracking-wider shadow-[0_0_10px_#00ff41] animate-pulse">
+            BLOCKED
+          </div>
+        </Html>
+      )}
     </group>
   );
 }
 
-export default function AttackArcs({ globeRadius = 2.0, isTyping = false, authStatus = 'idle' }) {
+export default function AttackArcs({ globeRadius = 1.7, isTyping = false, authStatus = 'idle' }) {
   return (
     <group>
-      {ATTACK_ROUTES.map((route, idx) => (
+      {ATTACK_SEEDS.map((seed, idx) => (
         <SingleArc
           key={idx}
-          route={route}
+          seed={seed}
           globeRadius={globeRadius}
           isTyping={isTyping}
           authStatus={authStatus}

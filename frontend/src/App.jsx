@@ -63,6 +63,11 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
           </Route>
 
+          {/* Legacy URL redirects */}
+          <Route path="/dashboard.html" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/index.html" element={<Navigate to="/login" replace />} />
+          <Route path="/login.html" element={<Navigate to="/login" replace />} />
+
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

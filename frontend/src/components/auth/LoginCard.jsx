@@ -19,11 +19,10 @@ export default function LoginCard({
   const [loading, setLoading] = useState(false);
   const [cardShake, setCardShake] = useState(false);
 
-  // 3D Tilt calculation (max 6 degrees)
-  const tiltX = -mousePos.y * 6;
-  const tiltY = mousePos.x * 6;
+  // 3D Tilt calculation (subtle, max 4 degrees)
+  const tiltX = -mousePos.y * 4;
+  const tiltY = mousePos.x * 4;
 
-  // Typing speedup debounce
   const handleInputChange = (setter) => (e) => {
     setter(e.target.value);
     if (onTypingChange) onTypingChange(true);
@@ -55,7 +54,6 @@ export default function LoginCard({
       if (res.ok && data.success) {
         handleSuccess(data.user, data.token);
       } else {
-        // Fallback demo user check
         const idLower = identifier.trim().toLowerCase();
         if (idLower === 'admin' && password === 'cyber123') {
           handleSuccess({ username: 'admin', fullname: 'System Administrator', email: 'admin@cybersim.local', rank: 'Principal Security Architect' }, 'demo_token_admin');
@@ -66,14 +64,13 @@ export default function LoginCard({
         }
       }
     } catch (err) {
-      // Offline fallback
       const idLower = identifier.trim().toLowerCase();
       if (idLower === 'admin' && password === 'cyber123') {
         handleSuccess({ username: 'admin', fullname: 'System Administrator', email: 'admin@cybersim.local', rank: 'Principal Security Architect' }, 'demo_token_admin');
       } else if (idLower === 'rajesh' || idLower === 'srajesh') {
         handleSuccess({ username: 'srajesh', fullname: 'rajesh', email: 'rajesh@cybersim.local', rank: 'Senior Analyst' }, 'demo_token_rajesh');
       } else {
-        triggerError('Authentication server unreachable. Use demo account.');
+        triggerError('Authentication server unreachable. Use demo credentials.');
       }
     } finally {
       setLoading(false);
@@ -85,7 +82,7 @@ export default function LoginCard({
     if (onAuthResult) onAuthResult('success');
     setTimeout(() => {
       onLoginSuccess(user, token);
-    }, 900);
+    }, 800);
   };
 
   const triggerError = (msg) => {
@@ -96,107 +93,105 @@ export default function LoginCard({
     setTimeout(() => setCardShake(false), 500);
   };
 
-  // Staggered field animation variants
-  const containerVariants = {
-    hidden: { opacity: 0, scale: 0.94 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      transition: {
-        duration: 0.6,
-        ease: 'easeOut',
-        staggerChildren: 0.08
-      }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 14 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.4 } }
-  };
-
   return (
     <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.5 }}
       style={{
-        transform: `perspective(900px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
+        transform: `perspective(1000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
         transition: 'transform 0.15s ease-out'
       }}
-      className={`relative w-full max-w-[420px] cyber-card-green-neon rounded-2xl p-7 sm:p-8 backdrop-blur-xl space-y-5 font-mono select-none ${
+      className={`relative w-full max-w-[540px] cyber-card-green-neon rounded-2xl px-10 py-6 flex flex-col justify-between font-mono select-none shadow-[0_0_40px_rgba(0,255,65,0.14)] ${
         cardShake ? 'animate-card-shake' : ''
       }`}
     >
-      {/* Corner Cyber Brackets */}
-      <span className="absolute top-2 left-2 text-[#00ff41]/50 text-xs font-mono select-none">┌</span>
-      <span className="absolute top-2 right-2 text-[#00ff41]/50 text-xs font-mono select-none">┐</span>
-      <span className="absolute bottom-2 left-2 text-[#00ff41]/50 text-xs font-mono select-none">└</span>
-      <span className="absolute bottom-2 right-2 text-[#00ff41]/50 text-xs font-mono select-none">┘</span>
+      {/* Slim Animated Traveling Neon Border Overlay */}
+      <svg
+        className="absolute inset-0 w-full h-full pointer-events-none rounded-2xl overflow-visible z-20"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <rect
+          x="1"
+          y="1"
+          width="calc(100% - 2px)"
+          height="calc(100% - 2px)"
+          rx="15"
+          ry="15"
+          fill="none"
+          stroke="#00ff41"
+          strokeWidth="1.5"
+          strokeDasharray="90 320"
+          strokeLinecap="round"
+          className="animate-[dash_6s_linear_infinite]"
+        />
+      </svg>
 
-      {/* Top Shield and Lock Icon with Looping Glow Pulse */}
-      <motion.div variants={itemVariants} className="text-center space-y-2">
-        <div className="relative w-12 h-12 rounded-xl bg-[#00ff41]/10 border border-[#00ff41]/40 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(0,255,65,0.35)]">
-          <Shield className="w-6 h-6 text-[#00ff41] animate-pulse" />
-          <Lock className="w-3.5 h-3.5 text-white absolute" />
+      {/* Corner Cyber Brackets */}
+      <span className="absolute top-2.5 left-2.5 text-[#00ff41]/60 text-xs font-mono select-none">┌</span>
+      <span className="absolute top-2.5 right-2.5 text-[#00ff41]/60 text-xs font-mono select-none">┐</span>
+      <span className="absolute bottom-2.5 left-2.5 text-[#00ff41]/60 text-xs font-mono select-none">└</span>
+      <span className="absolute bottom-2.5 right-2.5 text-[#00ff41]/60 text-xs font-mono select-none">┘</span>
+
+      {/* Top Shield and Lock Icon (44px) */}
+      <div className="text-center shrink-0">
+        <div className="relative w-[44px] h-[44px] rounded-xl bg-[#00ff41]/10 border border-[#00ff41]/40 flex items-center justify-center mx-auto shadow-[0_0_15px_rgba(0,255,65,0.35)] shrink-0">
+          <Shield className="w-5 h-5 text-[#00ff41] animate-pulse" />
+          <Lock className="w-3 h-3 text-white absolute" />
         </div>
 
-        {/* Heading: "Welcome Back" (Back in Green) */}
-        <h1 className="text-2xl font-orbitron font-extrabold text-white tracking-wider">
+        {/* Heading: "Welcome Back" */}
+        <h1 className="text-xl font-orbitron font-extrabold text-white tracking-wider mt-2">
           Welcome <span className="text-[#00ff41]">Back</span>
         </h1>
-        <p className="text-[11px] text-[#8899A6] leading-relaxed">
+        <p className="text-[11px] text-[#8899A6] mt-0.5 leading-tight">
           Authenticate to access your cybersecurity training environment
         </p>
-      </motion.div>
+      </div>
 
       {/* Error Alert */}
       {errorMsg && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-2.5 rounded-lg bg-[#ff2e63]/15 border border-[#ff2e63]/50 text-[#ff2e63] text-xs flex items-center gap-2"
-        >
+        <div className="my-2 p-2.5 rounded-lg bg-[#ff2e63]/15 border border-[#ff2e63]/50 text-[#ff2e63] text-xs flex items-center gap-2 shrink-0">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
-        </motion.div>
+        </div>
       )}
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        {/* Identifier Field */}
-        <motion.div variants={itemVariants} className="space-y-1">
-          <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">
+      {/* Form with Balanced gap-4 */}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 my-2">
+        {/* Identifier Field: h-12, label 12px, text 14px */}
+        <div className="space-y-1">
+          <label className="text-[#8899A6] block text-[12px] font-semibold uppercase tracking-wider">
             Agent ID or Email
           </label>
           <div className="relative">
-            <User className="w-4 h-4 text-[#8899A6] absolute left-3 top-2.5" />
+            <User className="w-4 h-4 text-[#8899A6] absolute left-3.5 top-4" />
             <input
               type="text"
               value={identifier}
               onChange={handleInputChange(setIdentifier)}
               placeholder="e.g. srajesh or agent@defense.io"
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_15px_rgba(0,255,65,0.35)] transition-all"
+              className="w-full h-12 pl-10 pr-4 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white text-[14px] placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_15px_rgba(0,255,65,0.35)] transition-all"
             />
           </div>
-        </motion.div>
+        </div>
 
-        {/* Password Field */}
-        <motion.div variants={itemVariants} className="space-y-1">
+        {/* Password Field: h-12, label 12px, text 14px */}
+        <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">
+            <label className="text-[#8899A6] block text-[12px] font-semibold uppercase tracking-wider">
               Password
             </label>
             <button
               type="button"
               onClick={() => onSwitchMode('forgot')}
-              className="text-[10px] text-[#00ff41] hover:underline"
+              className="text-[12px] text-[#00ff41] hover:underline"
             >
               Forgot password?
             </button>
           </div>
           <div className="relative">
-            <Lock className="w-4 h-4 text-[#8899A6] absolute left-3 top-2.5" />
+            <Lock className="w-4 h-4 text-[#8899A6] absolute left-3.5 top-4" />
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
@@ -204,39 +199,39 @@ export default function LoginCard({
               onFocus={() => onPasswordFocusChange && onPasswordFocusChange(true)}
               onBlur={() => onPasswordFocusChange && onPasswordFocusChange(false)}
               placeholder="••••••••••••"
-              className="w-full pl-9 pr-10 py-2 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_15px_rgba(0,255,65,0.35)] transition-all"
+              className="w-full h-12 pl-10 pr-10 rounded-lg bg-[#030806]/90 border border-[#00ff41]/25 text-white text-[14px] placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff41] focus:ring-1 focus:ring-[#00ff41] focus:shadow-[0_0_15px_rgba(0,255,65,0.35)] transition-all"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-2.5 text-[#8899A6] hover:text-[#00ff41] transition-colors"
+              className="absolute right-3.5 top-3.5 text-[#8899A6] hover:text-[#00ff41] transition-colors"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-        </motion.div>
+        </div>
 
         {/* Remember Me */}
-        <motion.div variants={itemVariants} className="flex items-center justify-between pt-0.5">
+        <div className="flex items-center justify-between">
           <label
             onClick={() => setRememberMe(!rememberMe)}
-            className="flex items-center gap-2 cursor-pointer text-[11px] text-[#8899A6] hover:text-white transition-colors"
+            className="flex items-center gap-2 cursor-pointer text-[12px] text-[#8899A6] hover:text-white transition-colors"
           >
             {rememberMe ? (
-              <CheckSquare className="w-3.5 h-3.5 text-[#00ff41]" />
+              <CheckSquare className="w-4 h-4 text-[#00ff41]" />
             ) : (
-              <Square className="w-3.5 h-3.5 text-[#8899A6]" />
+              <Square className="w-4 h-4 text-[#8899A6]" />
             )}
             <span>Remember me</span>
           </label>
-        </motion.div>
+        </div>
 
-        {/* Primary Submit Button with scanning light sweep */}
-        <motion.div variants={itemVariants}>
+        {/* Primary Submit Button: h-12 */}
+        <div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-lg bg-[#00ff41] hover:bg-[#22ff6a] active:scale-[0.98] text-[#030806] font-mono font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(0,255,65,0.4)] cyber-btn-sweep transition-all disabled:opacity-50"
+            className="w-full h-12 rounded-lg bg-[#00ff41] hover:bg-[#22ff6a] active:scale-[0.98] text-[#030806] font-mono font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(0,255,65,0.4)] cyber-btn-sweep transition-all disabled:opacity-50"
           >
             {loading ? (
               <>
@@ -252,11 +247,11 @@ export default function LoginCard({
               </>
             )}
           </button>
-        </motion.div>
+        </div>
       </form>
 
-      {/* Create Account Link */}
-      <motion.div variants={itemVariants} className="text-center pt-2 border-t border-[#00ff41]/15 text-xs text-[#8899A6]">
+      {/* Create Account Link with generous space below */}
+      <div className="text-center pt-3 border-t border-[#00ff41]/15 text-xs text-[#8899A6] shrink-0">
         <span>New here? </span>
         <button
           onClick={() => onSwitchMode('register')}
@@ -264,7 +259,7 @@ export default function LoginCard({
         >
           Create an account
         </button>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }

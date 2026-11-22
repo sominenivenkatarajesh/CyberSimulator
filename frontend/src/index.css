@@ -77,6 +77,12 @@
   100% { --border-angle: 360deg; }
 }
 
+@keyframes dash {
+  to {
+    stroke-dashoffset: -410;
+  }
+}
+
 @property --border-angle {
   syntax: '<angle>';
   initial-value: 0deg;
