@@ -17,6 +17,7 @@ import DetectionLabPage from './pages/dashboard/DetectionLabPage';
 import ProfilePage from './pages/dashboard/ProfilePage';
 import LeaderboardPage from './pages/dashboard/LeaderboardPage';
 import SettingsPage from './pages/dashboard/SettingsPage';
+import SimLabRunnerPage from './pages/simulators/SimLabRunnerPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -62,6 +63,10 @@ export default function App() {
             <Route path="leaderboard" element={<LeaderboardPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
+
+          {/* Full-Screen Cyber Range Labs (Outside AppShell) */}
+          <Route path="/simulators/:id" element={<ProtectedRoute><SimLabRunnerPage /></ProtectedRoute>} />
+          <Route path="/simulators/:id/briefing" element={<ProtectedRoute><SimLabRunnerPage initialStage="briefing" /></ProtectedRoute>} />
 
           {/* Legacy URL redirects */}
           <Route path="/dashboard.html" element={<Navigate to="/dashboard" replace />} />

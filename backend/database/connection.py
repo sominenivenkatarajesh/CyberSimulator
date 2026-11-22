@@ -18,7 +18,7 @@ _in_memory_store = {
     'courses': [],
     'chapters': [],
     'progress': [],
-    'sessions': [],
+    'sessions': {},
     'events': [],
     'leaderboard': []
 }
