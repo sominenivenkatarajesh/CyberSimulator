@@ -95,14 +95,80 @@
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: conic-gradient(from var(--border-angle), #00e5ff 0%, #00ff9c 25%, #ff2e63 50%, #00e5ff 100%);
+  background: conic-gradient(from var(--border-angle), #00ff41 0%, #22ff6a 25%, #00e5ff 50%, #00ff41 100%);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: rotateBorder 8s linear infinite;
+  animation: rotateBorder 6s linear infinite;
   pointer-events: none;
-  opacity: 0.75;
+  opacity: 0.85;
 }
+
+/* Green Cyber-Lab Traveling Neon Border */
+.cyber-card-green-neon {
+  position: relative;
+  background: rgba(4, 18, 11, 0.82);
+  border: 1px solid rgba(0, 255, 65, 0.22);
+  box-shadow: 0 0 35px rgba(0, 255, 65, 0.12), inset 0 0 20px rgba(0, 255, 65, 0.04);
+}
+
+.cyber-card-green-neon::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--border-angle), #00ff41 0%, #22ff6a 20%, transparent 40%, transparent 80%, #00ff41 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: rotateBorder 5s linear infinite;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* 3D Perspective Grid Floor */
+.perspective-grid-floor {
+  background-image: 
+    linear-gradient(rgba(0, 255, 65, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.12) 1px, transparent 1px);
+  background-size: 40px 40px;
+  transform: perspective(500px) rotateX(65deg);
+  transform-origin: bottom center;
+  mask-image: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 85%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 85%);
+  animation: gridScroll 12s linear infinite;
+}
+
+@keyframes gridScroll {
+  0% { background-position: 0 0; }
+  100% { background-position: 0 40px; }
+}
+
+/* Scanline Sweep */
+.cyber-scanlines-sweep {
+  background: linear-gradient(
+    to bottom,
+    transparent 50%,
+    rgba(0, 255, 65, 0.04) 51%,
+    transparent 53%
+  );
+  background-size: 100% 8px;
+  animation: scanlineMove 8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes scanlineMove {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(1000%); }
+}
+
+/* Radial Vignette */
+.cyber-vignette {
+  background: radial-gradient(circle at center, transparent 40%, rgba(2, 6, 4, 0.85) 100%);
+  pointer-events: none;
+}
+
 
 .cyber-btn-sweep {
   position: relative;
