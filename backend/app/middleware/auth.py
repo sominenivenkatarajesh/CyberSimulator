@@ -40,15 +40,7 @@ def get_current_user_from_req():
             clean.pop('password', None)
             return clean
 
-    return {
-        'username': username,
-        'fullname': username.capitalize(),
-        'email': f'{username}@defense.internal',
-        'rank': 'Junior Defender',
-        'score': 1200,
-        'simulationsCompleted': 8,
-        'avatar': ''
-    }
+    return None
 
 def require_auth(f):
     @wraps(f)

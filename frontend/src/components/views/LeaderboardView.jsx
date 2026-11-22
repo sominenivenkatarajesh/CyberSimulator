@@ -41,7 +41,7 @@ export default function LeaderboardView({ user }) {
           <div>
             <span className="text-[10px] text-[#8899A6] uppercase block">Current Standing</span>
             <span className="text-lg font-orbitron font-bold text-white">
-              Rank #{myRank?.rank || 4} of {myRank?.totalOperators || 50} Operators
+              Rank #{myRank?.rank ?? 1} of {myRank?.totalOperators || board.length || 1} Operators
             </span>
           </div>
         </div>
@@ -49,11 +49,11 @@ export default function LeaderboardView({ user }) {
         <div className="flex items-center gap-6 text-right">
           <div>
             <span className="text-[10px] text-[#8899A6] block uppercase">Percentile</span>
-            <span className="text-emerald-400 font-bold">{myRank?.percentile || '92nd Percentile'}</span>
+            <span className="text-emerald-400 font-bold">{myRank?.percentile || 'Active Operative'}</span>
           </div>
           <div>
             <span className="text-[10px] text-[#8899A6] block uppercase">Total Score</span>
-            <span className="text-[#00F0FF] font-bold">{myRank?.score || 1850} XP</span>
+            <span className="text-[#00F0FF] font-bold">{(myRank?.score ?? 0).toLocaleString()} XP</span>
           </div>
         </div>
       </div>

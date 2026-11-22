@@ -26,9 +26,9 @@ export function AuthProvider({ children }) {
       fullname: userData.fullname || userData.username,
       email: userData.email || '',
       avatar: userData.avatar || '',
-      rank: userData.rank || 'Senior Analyst',
-      score: userData.score || 1850,
-      simulationsCompleted: userData.simulationsCompleted || 18
+      rank: userData.rank || 'Recruit',
+      score: userData.score ?? 0,
+      simulationsCompleted: userData.simulationsCompleted ?? 0
     };
     setUser(formatted);
     try {

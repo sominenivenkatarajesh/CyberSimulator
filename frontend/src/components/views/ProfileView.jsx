@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { User, Shield, Key, Mail, Smartphone, Trash2, Camera, Check, AlertCircle } from 'lucide-react';
 import { sound } from '../../utils/sound';
 
@@ -8,7 +8,19 @@ export default function ProfileView({ user, onUpdateUser }) {
   const [twoFa, setTwoFa] = useState(Boolean(user?.twoFactorEnabled));
   const [alertMsg, setAlertMsg] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [liveStats, setLiveStats] = useState(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    fetch('/api/me/stats')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.stats) {
+          setLiveStats(data.stats);
+        }
+      })
+      .catch(console.warn);
+  }, []);
 
   const displayHandle = user?.username ? `@${user.username}` : '@operator';
   const initials = (user?.username ? user.username.slice(0, 2) : 'OP').toUpperCase();
@@ -180,15 +192,15 @@ export default function ProfileView({ user, onUpdateUser }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono text-xs pt-2 border-t border-[#00F0FF]/15">
             <div>
               <span className="text-[10px] text-[#8899A6] block uppercase">Clearance</span>
-              <span className="text-white font-bold">{user?.rank || 'Senior Analyst'}</span>
+              <span className="text-white font-bold">{user?.rank || 'Recruit'}</span>
             </div>
             <div>
               <span className="text-[10px] text-[#8899A6] block uppercase">Simulations</span>
-              <span className="text-white font-bold">{user?.simulationsCompleted || 18}</span>
+              <span className="text-white font-bold">{liveStats?.simulationsCompleted ?? user?.simulationsCompleted ?? 0}</span>
             </div>
             <div>
               <span className="text-[10px] text-[#8899A6] block uppercase">Total Score</span>
-              <span className="text-[#00F0FF] font-bold">{user?.score || 1850} XP</span>
+              <span className="text-[#00F0FF] font-bold">{(liveStats?.score ?? user?.score ?? 0).toLocaleString()} XP</span>
             </div>
           </div>
         </div>

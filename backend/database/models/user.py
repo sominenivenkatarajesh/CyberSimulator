@@ -15,6 +15,7 @@ def create_user_doc(fullname, username, email, hashed_password):
         'avatar': '',
         'twoFactorEnabled': False,
         'emailVerified': False,
+        'timezone': 'UTC',
         'createdAt': datetime.datetime.utcnow().isoformat(),
         'updatedAt': datetime.datetime.utcnow().isoformat()
     }

@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify
 from app.middleware.auth import get_current_user_from_req
+from app.services.stats_service import calculate_user_stats
 
 leaderboard_bp = Blueprint('leaderboard', __name__)
 
@@ -39,15 +40,33 @@ def get_my_rank():
     username = user.get('username') if user else 'Operator'
     fullname = user.get('fullname') if user else 'Operator'
 
+    if not user:
+        return jsonify({
+            'success': True,
+            'rank': 1,
+            'title': 'Recruit',
+            'score': 0,
+            'accuracy': '—',
+            'simulationsCompleted': 0,
+            'threatsContained': 0,
+            'currentStreak': '0 DAYS',
+            'operator': fullname,
+            'username': username
+        })
+
+    stats = calculate_user_stats(user)
+    accuracy_str = f"{stats['detectionAccuracy']}%" if stats['detectionAccuracy'] is not None else "—"
+    streak_str = f"{stats['streakDays']} DAYS"
+
     return jsonify({
         'success': True,
-        'rank': 4,
-        'title': 'Senior Analyst',
-        'score': user.get('score', 3650) if user else 3650,
-        'accuracy': '96.4%',
-        'simulationsCompleted': user.get('simulationsCompleted', 18) if user else 18,
-        'threatsContained': 142,
-        'currentStreak': '7 DAYS',
+        'rank': stats['rank'],
+        'title': user.get('rank', 'Recruit'),
+        'score': stats['score'],
+        'accuracy': accuracy_str,
+        'simulationsCompleted': stats['simulationsCompleted'],
+        'threatsContained': stats['threatsContained'],
+        'currentStreak': streak_str,
         'operator': fullname,
         'username': username
     })
@@ -55,11 +74,25 @@ def get_my_rank():
 @leaderboard_bp.route('/me/progress', methods=['GET'])
 def get_my_progress():
     user = get_current_user_from_req()
+    if not user:
+        return jsonify({
+            'success': True,
+            'score': 0,
+            'simulationsCompleted': 0,
+            'threatsContained': 0,
+            'accuracy': '—',
+            'currentStreak': '0 DAYS'
+        })
+
+    stats = calculate_user_stats(user)
+    accuracy_str = f"{stats['detectionAccuracy']}%" if stats['detectionAccuracy'] is not None else "—"
+    streak_str = f"{stats['streakDays']} DAYS"
+
     return jsonify({
         'success': True,
-        'score': user.get('score', 3650) if user else 3650,
-        'simulationsCompleted': user.get('simulationsCompleted', 18) if user else 18,
-        'threatsContained': 142,
-        'accuracy': '96.4%',
-        'currentStreak': '7 DAYS'
+        'score': stats['score'],
+        'simulationsCompleted': stats['simulationsCompleted'],
+        'threatsContained': stats['threatsContained'],
+        'accuracy': accuracy_str,
+        'currentStreak': streak_str
     })

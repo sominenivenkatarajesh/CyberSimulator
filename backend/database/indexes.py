@@ -9,6 +9,8 @@ def ensure_indexes(db):
         db.courses.create_index([('id', pymongo.ASCENDING)], unique=True)
         db.progress.create_index([('username', pymongo.ASCENDING), ('courseId', pymongo.ASCENDING)], unique=True)
         db.sessions.create_index([('sessionId', pymongo.ASCENDING)], unique=True)
+        db.sessions.create_index([('userId', pymongo.ASCENDING), ('endedAt', pymongo.ASCENDING)])
+        db.sessions.create_index([('username', pymongo.ASCENDING), ('endedAt', pymongo.ASCENDING)])
         db.events.create_index([('sessionId', pymongo.ASCENDING)])
         db.snapshots.create_index([('sessionId', pymongo.ASCENDING)])
         print("[DATABASE] Indexes verified.")

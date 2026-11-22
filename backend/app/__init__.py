@@ -14,6 +14,7 @@ from app.routes.courses import courses_bp
 from app.routes.chapters import chapters_bp
 from app.routes.sessions import sessions_bp
 from app.routes.leaderboard import leaderboard_bp
+from app.routes.stats import stats_bp
 from app.routes.health import health_bp
 
 def create_app():
@@ -46,6 +47,8 @@ def create_app():
     app.register_blueprint(courses_bp, url_prefix='/api/courses')
     app.register_blueprint(chapters_bp, url_prefix='/api/chapters')
     app.register_blueprint(sessions_bp, url_prefix='/api/sessions')
+    app.register_blueprint(stats_bp, url_prefix='/api/me')
+    app.register_blueprint(stats_bp, url_prefix='/api', name='stats_direct')
     app.register_blueprint(leaderboard_bp, url_prefix='/api/leaderboard')
     app.register_blueprint(leaderboard_bp, url_prefix='/api', name='api_me')
 

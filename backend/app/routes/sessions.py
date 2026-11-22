@@ -16,10 +16,12 @@ def start_session():
     
     user = get_current_user_from_req()
     username = user.get('username') if user else 'anonymous_trainee'
+    user_id = str(user.get('_id')) if user and user.get('_id') else username
     session_id = str(uuid.uuid4())
 
     session_doc = {
         'sessionId': session_id,
+        'userId': user_id,
         'username': username,
         'attackType': attack_type,
         'difficulty': difficulty,
@@ -204,9 +206,11 @@ def finish_session(session_id):
 
     final_status = 'won' if raw_status == 'won' and obj_factor >= 0.75 else 'lost'
 
+    now_iso = datetime.datetime.utcnow().isoformat()
     update_fields = {
-        'status': final_status,
-        'endedAt': datetime.datetime.utcnow().isoformat(),
+        'status': 'completed',
+        'result': final_status,
+        'endedAt': now_iso,
         'score': calculated_score,
         'accuracy': calculated_accuracy,
         'timeTaken': duration,
@@ -225,7 +229,7 @@ def finish_session(session_id):
                     {'username': username},
                     {
                         '$inc': {'score': calculated_score, 'simulationsCompleted': 1},
-                        '$set': {'lastActive': datetime.datetime.utcnow().isoformat()}
+                        '$set': {'lastActive': now_iso, 'lastActiveAt': now_iso}
                     }
                 )
         except Exception as e:
@@ -233,6 +237,14 @@ def finish_session(session_id):
 
     if 'sessions' in store and session_id in store['sessions']:
         store['sessions'][session_id].update(update_fields)
+        username = session.get('username')
+        if username and username != 'anonymous_trainee':
+            for u in store.get('users', []):
+                if u.get('username') == username:
+                    u['score'] = u.get('score', 0) + calculated_score
+                    u['simulationsCompleted'] = u.get('simulationsCompleted', 0) + 1
+                    u['lastActive'] = now_iso
+                    u['lastActiveAt'] = now_iso
 
     return jsonify({
         'success': True,
