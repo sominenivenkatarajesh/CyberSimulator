@@ -1,0 +1,35 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        cyber: {
+          bg: '#050810',
+          dark: '#070C18',
+          card: 'rgba(10, 18, 30, 0.85)',
+          border: 'rgba(0, 229, 255, 0.2)',
+          cyan: '#00e5ff',
+          green: '#00ff9c',
+          red: '#ff2e63',
+          purple: '#8A2BE2',
+          yellow: '#FFD700',
+          dim: '#8899A6'
+        }
+      },
+      fontFamily: {
+        orbitron: ['Orbitron', 'sans-serif'],
+        mono: ['"Fira Code"', 'monospace'],
+      },
+      boxShadow: {
+        'cyan-glow': '0 0 15px rgba(0, 229, 255, 0.35)',
+        'green-glow': '0 0 15px rgba(0, 255, 156, 0.35)',
+        'red-glow': '0 0 15px rgba(255, 46, 99, 0.35)',
+      }
+    },
+  },
+  plugins: [],
+};

@@ -1,0 +1,39 @@
+[
+  {
+    "id": "admin-id",
+    "username": "admin",
+    "fullname": "System Administrator",
+    "email": "srajeshnaidu67@gmail.com",
+    "registeredAt": "2024-01-01T00:00:00.000Z",
+    "simulationsCompleted": 14,
+    "score": 1850,
+    "emailVerified": true
+  },
+  {
+    "id": "operator-1",
+    "username": "operator",
+    "fullname": "Alex Vance (SOC Lead)",
+    "email": "venkatrajeshnaidu17@gmail.com",
+    "registeredAt": "2024-03-15T00:00:00.000Z",
+    "simulationsCompleted": 8,
+    "score": 920,
+    "emailVerified": true,
+    "profileOtpFirstRequestHour": "2026-11-19T11:52:55.336Z",
+    "profileOtpRequestsCount": 2,
+    "profileOtpHash": "$2a$10$62lpvIXZ2kX.JM7uCexHYOg8Jc70etxlVaOUkV8UQ.lBSNzarmKJ.",
+    "profileOtpExpires": "2026-11-19T12:28:52.579Z",
+    "profileOtpAttempts": 0,
+    "lastProfileOtpRequestedAt": "2026-11-19T12:23:52.579Z",
+    "password": "$2a$10$JDNO75.IpmSRpVjgLLAvgOjkjMNSsglXOYPrgDY/.0WEtmux/qgB.",
+    "sessionVersion": 2,
+    "phone": "+1 (555) 019-2831",
+    "twoFactorEnabled": true,
+    "preferences": {
+      "emailNotifications": true,
+      "securityAlerts": true,
+      "soundEffects": true,
+      "themeAccent": "cyan",
+      "matrixRain": true
+    }
+  }
+]

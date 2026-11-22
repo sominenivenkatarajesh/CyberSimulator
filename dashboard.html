@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Malware Simulator | Operator Command Dashboard</title>
+  <meta name="description" content="Safe educational cybersecurity training platform, malware defense simulations, global threat map and detection lab.">
+
+  <!-- Google Fonts: Orbitron (Cyber Headings) & Fira Code (Monospace Metrics/Code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Core Theme & Dashboard Stylesheets -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body class="dashboard-body">
+
+  <!-- Matrix Code Rain Canvas (Background Animation) -->
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+
+  <!-- Cyber Grid and Scanline Overlays -->
+  <div class="cyber-grid-overlay" aria-hidden="true"></div>
+  <div class="scanlines-overlay" aria-hidden="true"></div>
+
+  <!-- Ambient Cyber Lighting -->
+  <div class="cyber-glow glow-cyan" id="glow-ambient-1" aria-hidden="true"></div>
+  <div class="cyber-glow glow-green" id="glow-ambient-2" aria-hidden="true"></div>
+
+  <!-- Mobile Drawer Dark Overlay -->
+  <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+  <!-- Overall Dashboard Layout -->
+  <div class="dash-app-layout app">
+    
+    <!-- ==================================================================== -->
+    <!-- LEFT SIDEBAR                                                         -->
+    <!-- ==================================================================== -->
+    <aside class="cyber-sidebar sidebar" id="cyber-sidebar" aria-label="Main Navigation Sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-logo-icon" aria-hidden="true">🛡️</span>
+        <div class="sidebar-brand-text">
+          CYBER MALWARE<br><span style="font-size: 0.75rem; letter-spacing: 0.16em;">SIMULATOR</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <a href="#overview" class="nav-link active" data-view="overview" id="nav-overview" title="Overview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span>Overview</span>
+        </a>
+
+        <a href="#simulations" class="nav-link" data-view="simulations" id="nav-simulations" title="Simulations">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Simulations</span>
+          <span class="nav-badge">6 LABS</span>
+        </a>
+
+        <a href="#threat-map" class="nav-link" data-view="threat-map" id="nav-threat-map" title="Threat Map">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span>Threat Map</span>
+        </a>
+
+        <a href="#detection-lab" class="nav-link" data-view="detection-lab" id="nav-detection-lab" title="Detection Lab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            <path d="M11 8v6M8 11h6"></path>
+          </svg>
+          <span>Detection Lab</span>
+          <span class="nav-badge" style="color: #FFB300; border-color: #FFB300;">QUIZ</span>
+        </a>
+
+        <a href="#learning-path" class="nav-link" data-view="learning-path" id="nav-learning-path" title="Learning Path">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+          </svg>
+          <span>Learning Path</span>
+        </a>
+
+        <a href="#reports" class="nav-link" data-view="reports" id="nav-reports" title="Reports">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <span>Reports</span>
+        </a>
+
+        <a href="#settings" class="nav-link" data-view="settings" id="nav-settings" title="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>Settings</span>
+        </a>
+
+        <a href="#profile" class="nav-link" data-view="profile" id="nav-profile" title="Operator Profile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Profile</span>
+          <span class="nav-badge" style="color: var(--neon-cyan); border-color: var(--neon-cyan);">ID</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="perimeter-status-pill" title="Sandbox: Secure">
+          <span class="status-indicator-dot" aria-hidden="true"></span>
+          <span>SANDBOX: SECURE</span>
+        </div>
+        <button type="button" id="btn-sidebar-logout" class="btn-sidebar-logout" aria-label="Sign out of simulator" title="Logout">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          <span>LOGOUT</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================================================================== -->
+    <!-- MAIN APPLICATION CONTAINER                                           -->
+    <!-- ==================================================================== -->
+    <div class="dash-main-container main">
+      
+      <!-- TOP BAR -->
+      <header class="dash-topbar topbar">
+        <div class="topbar-left">
+          <button type="button" id="btn-mobile-toggle" class="btn-mobile-menu" aria-label="Toggle mobile sidebar navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          
+          <div class="topbar-title-group">
+            <h1 class="topbar-section-title" id="topbar-section-title">
+              <span>OVERVIEW</span>
+            </h1>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Quick Search -->
+          <div class="topbar-search">
+            <input type="text" id="global-search-input" class="search-input" placeholder="Search scenarios, telemetry..." aria-label="Search simulator">
+            <span class="search-shortcut-badge">⌘K</span>
+          </div>
+
+          <!-- Synthesized Audio Toggle -->
+          <button type="button" id="btn-sound-toggle" class="topbar-icon-btn" aria-label="Toggle synthetic sound effects" title="Audio Effects Toggle">
+            <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <svg id="icon-sound-off" style="display: none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <!-- Notification Bell & Dropdown -->
+          <div style="position: relative;">
+            <button type="button" id="btn-notif-toggle" class="topbar-icon-btn" aria-label="Security notifications" aria-expanded="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span class="notif-badge-dot" aria-hidden="true"></span>
+            </button>
+
+            <div class="notif-dropdown" id="notif-dropdown" role="menu">
+              <div class="notif-header">
+                <span>SIMULATOR ALERTS</span>
+                <span style="font-size: 0.7rem; color: var(--neon-cyan);">3 NEW</span>
+              </div>
+              <div class="notif-list">
+                <div class="notif-item">
+                  <div class="notif-title">Ransomware Canary Alert</div>
+                  <div class="notif-time">2 mins ago • Subnet 192.168.1.0/24 contained</div>
+                </div>
+                <div class="notif-item">
+                  <div class="notif-title">Phishing Simulation Ready</div>
+                  <div class="notif-time">14 mins ago • Executive credential harvester lure</div>
+                </div>
+                <div class="notif-item">
+                  <div class="notif-title">YARA Rules Updated</div>
+                  <div class="notif-time">1 hour ago • 4,096 heuristic signatures synced</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Profile Display (Clickable) -->
+          <div class="topbar-user" id="topbar-user-btn" role="button" tabindex="0" title="Open Operator Profile" style="cursor: pointer;">
+            <div class="user-avatar-circle" id="user-avatar-badge" style="width: 36px; height: 36px; min-width: 36px; min-height: 36px; max-width: 36px; max-height: 36px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative;">OP</div>
+            <div class="user-info-text">
+              <span class="top-username" id="top-username">OPERATOR</span>
+              <span class="top-clearance" id="top-user-sub">@operator</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEWPORT (SWITCHES SECTIONS VIA JS) -->
+      <main class="dash-content-viewport" id="dashboard-viewport">
+        
+        <!-- ================================================================ -->
+        <!-- VIEW 1: OVERVIEW                                                 -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel active-view" id="view-overview" aria-labelledby="topbar-section-title">
+          
+          <!-- Greeting Banner -->
+          <div class="overview-welcome-banner">
+            <div>
+              <h2 class="welcome-heading" id="greeting-title">Welcome back, <span id="greeting-fullname">Operator</span> <span id="greeting-username" class="greeting-user-sub">@operator</span></h2>
+              <p class="welcome-sub">All containment protocols online. Zero uncontrolled breaches detected.</p>
+            </div>
+            <div class="perimeter-status-pill" style="display: flex; gap: 8px;">
+              <span class="status-indicator-dot"></span>
+              <span>LIVE TELEMETRY: 60 FPS</span>
+            </div>
+          </div>
+
+          <!-- 4 Stat Cards with Animated Counters -->
+          <div class="stat-cards-grid">
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-cyan">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </div>
+              <div class="stat-info-wrap">
+                <span class="stat-label-text">Threats Contained</span>
+                <span class="stat-counter-number" id="counter-threats">142</span>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-green">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+              </div>
+              <div class="stat-info-wrap">
+                <span class="stat-label-text">Simulations Completed</span>
+                <span class="stat-counter-number" id="counter-sims">18</span>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-purple">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="M12 6v6l4 2"></path>
+                </svg>
+              </div>
+              <div class="stat-info-wrap">
+                <span class="stat-label-text">Detection Accuracy</span>
+                <span class="stat-counter-number" id="counter-accuracy">96.4%</span>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-red">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </div>
+              <div class="stat-info-wrap">
+                <span class="stat-label-text">Current Streak</span>
+                <span class="stat-counter-number" id="counter-streak">7 DAYS</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Split Row: Live Line Chart + Recent Activity Feed -->
+          <div class="overview-split-grid">
+            <!-- Threat Activity Over Time Chart -->
+            <div class="cyber-card chart-card-wrap">
+              <div class="card-header-row">
+                <div class="card-title-text">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                    <polyline points="17 6 23 6 23 12"></polyline>
+                  </svg>
+                  <span>THREAT ACTIVITY OVER TIME (LIVE 2s INTERVAL)</span>
+                </div>
+                <span style="font-size: 0.72rem; color: var(--neon-cyan);">TELEMETRY STREAM: NOMINAL</span>
+              </div>
+              <div class="chart-canvas-container">
+                <canvas id="threat-activity-chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Recent Activity List -->
+            <div class="cyber-card">
+              <div class="card-header-row">
+                <div class="card-title-text">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                  <span>RECENT INCIDENTS</span>
+                </div>
+              </div>
+              <div class="recent-activity-list" id="recent-activity-list">
+                <div class="activity-item">
+                  <div class="activity-desc">
+                    <span class="activity-title">Ransomware Canary Isolation</span>
+                    <span class="activity-meta">10.0.4.18 • Shadow copies preserved</span>
+                  </div>
+                  <span class="severity-chip severity-critical">CRITICAL</span>
+                </div>
+                <div class="activity-item">
+                  <div class="activity-desc">
+                    <span class="activity-title">Worm Lateral Sweep Blocked</span>
+                    <span class="activity-meta">Port 445 SMB relay severed</span>
+                  </div>
+                  <span class="severity-chip severity-high">HIGH</span>
+                </div>
+                <div class="activity-item">
+                  <div class="activity-desc">
+                    <span class="activity-title">Credential Harvest Email Lure</span>
+                    <span class="activity-meta">Quarantined to sandbox sandbox-mail</span>
+                  </div>
+                  <span class="severity-chip severity-medium">MEDIUM</span>
+                </div>
+                <div class="activity-item">
+                  <div class="activity-desc">
+                    <span class="activity-title">Trojan Payload Disassembled</span>
+                    <span class="activity-meta">Heuristic signature added to database</span>
+                  </div>
+                  <span class="severity-chip severity-contained">CONTAINED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mini Terminal Streaming Panel -->
+          <div class="mini-terminal-panel">
+            <div class="terminal-top-row">
+              <span>>_ SIMULATOR EVENT BUS STREAM</span>
+              <span style="color: var(--neon-green)">● LIVE DISPATCH</span>
+            </div>
+            <div class="terminal-stream-box" id="stream-terminal-logs">
+              <p>> [SYSTEM] Operator authenticated. Virtual containment zone mounted.</p>
+              <p>> [CONTAINMENT] Hypervisor isolation: PASS (No guest-to-host escapes).</p>
+              <p>> [ANALYZER] Ready for safe malware detonation and behavior capture.</p>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 2: SIMULATIONS (MAIN INTERACTIVE FEATURE)                   -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-simulations" aria-labelledby="topbar-section-title">
+          <div class="card-header-row">
+            <div>
+              <h2 class="welcome-heading" style="font-size: 1.25rem;">MALWARE CONTAINMENT LABS</h2>
+              <p class="welcome-sub">Safe educational training scenarios. Select a threat vector to initiate simulation.</p>
+            </div>
+          </div>
+
+          <!-- Difficulty Filter Chips -->
+          <div class="sim-filter-bar">
+            <button type="button" class="filter-btn active" data-filter="all">ALL LABS (6)</button>
+            <button type="button" class="filter-btn" data-filter="easy">EASY (1)</button>
+            <button type="button" class="filter-btn" data-filter="medium">MEDIUM (2)</button>
+            <button type="button" class="filter-btn" data-filter="hard">HARD (3)</button>
+          </div>
+
+          <!-- 6 Scenario Cards Grid -->
+          <div class="sim-cards-grid" id="sim-cards-grid">
+            <!-- 1. Phishing Email -->
+            <div class="sim-scenario-card" data-diff="easy" data-scenario="phishing">
+              <div>
+                <div class="sim-card-top">
+                  <span class="sim-card-icon">✉️</span>
+                  <span class="difficulty-badge diff-easy">EASY</span>
+                </div>
+                <h3 class="sim-scenario-title">Phishing Email Attack</h3>
+                <p class="sim-scenario-desc">Deceptive credential harvesting lure targeting executive relays. Analyze spoofed headers, isolate victim endpoints, and purge malicious links.</p>
+              </div>
+              <div>
+                <div class="sim-card-meta">
+                  <span>⏱ 3 mins</span>
+                  <span>🛡 100 XP</span>
+                  <span>🎯 Email Gateway</span>
+                </div>
+                <button type="button" class="btn-start-sim" data-sim-id="phishing">START SIMULATION →</button>
+              </div>
+            </div>
+
+            <!-- 2. Ransomware Outbreak -->
+            <div class="sim-scenario-card" data-diff="hard" data-scenario="ransomware">
+              <div>
+                <div class="sim-card-top">
+                  <span class="sim-card-icon">🔒</span>
+                  <span class="difficulty-badge diff-hard">HARD</span>
+                </div>
+                <h3 class="sim-scenario-title">Ransomware Outbreak</h3>
+                <p class="sim-scenario-desc">Aggressive encryption worm spreading across storage volumes. Sever compromised subnet links, kill malicious task hooks, and restore unencrypted air-gapped snapshots.</p>
+              </div>
+              <div>
+                <div class="sim-card-meta">
+                  <span>⏱ 5 mins</span>
+                  <span>🛡 250 XP</span>
+                  <span>🎯 File Server & Storage</span>
+                </div>
+                <button type="button" class="btn-start-sim" data-sim-id="ransomware">START SIMULATION →</button>
+              </div>
+            </div>
+
+            <!-- 3. Trojan in a Download -->
+            <div class="sim-scenario-card" data-diff="medium" data-scenario="trojan">
+              <div>
+                <div class="sim-card-top">
+                  <span class="sim-card-icon">📦</span>
+                  <span class="difficulty-badge diff-medium">MEDIUM</span>
+                </div>
+                <h3 class="sim-scenario-title">Trojan in a Download</h3>
+                <p class="sim-scenario-desc">Legitimate-looking utility payload harboring a covert reverse-shell beacon. Inspect memory hooks, terminate suspicious parent-child processes, and quarantine the dropper.</p>
+              </div>
+              <div>
+                <div class="sim-card-meta">
+                  <span>⏱ 4 mins</span>
+                  <span>🛡 175 XP</span>
+                  <span>🎯 Workstation Client</span>
+                </div>
+                <button type="button" class="btn-start-sim" data-sim-id="trojan">START SIMULATION →</button>
+              </div>
+            </div>
+
+            <!-- 4. Worm Spread -->
+            <div class="sim-scenario-card" data-diff="hard" data-scenario="worm">
+              <div>
+                <div class="sim-card-top">
+                  <span class="sim-card-icon">🐛</span>
+                  <span class="difficulty-badge diff-hard">HARD</span>
+                </div>
+                <h3 class="sim-scenario-title">Self-Propagating Worm</h3>
+                <p class="sim-scenario-desc">Autonomous network worm exploiting SMB port 445 vulnerabilities for rapid lateral movement. Deploy dynamic ACLs, isolate infected hosts, and sanitize subnets.</p>
+              </div>
+              <div>
+                <div class="sim-card-meta">
+                  <span>⏱ 5 mins</span>
+                  <span>🛡 225 XP</span>
+                  <span>🎯 Enterprise Subnet</span>
+                </div>
+                <button type="button" class="btn-start-sim" data-sim-id="worm">START SIMULATION →</button>
+              </div>
+            </div>
+
+            <!-- 5. Keylogger Detection -->
+            <div class="sim-scenario-card" data-diff="medium" data-scenario="keylogger">
+              <div>
+                <div class="sim-card-top">
+                  <span class="sim-card-icon">⌨️</span>
+                  <span class="difficulty-badge diff-medium">MEDIUM</span>
+                </div>
+                <h3 class="sim-scenario-title">Keylogger Detection</h3>
+                <p class="sim-scenario-desc">Stealthy user-mode keystroke interceptor recording authentication credentials. Identify hooked API hooks (`SetWindowsHookEx`), unhook rootkit drivers, and scrub memory caches.</p>
+              </div>
+              <div>
+                <div class="sim-card-meta">
+                  <span>⏱ 4 mins</span>
+                  <span>🛡 180 XP</span>
+                  <span>🎯 Input Buffer / RAM</span>
+                </div>
+                <button type="button" class="btn-start-sim" data-sim-id="keylogger">START SIMULATION →</button>
+              </div>
+            </div>
+
+            <!-- 6. Botnet Takedown -->
+            <div class="sim-scenario-card" data-diff="hard" data-scenario="botnet">
+              <div>
+                <div class="sim-card-top">
+                  <span class="sim-card-icon">🤖</span>
+                  <span class="difficulty-badge diff-hard">HARD</span>
+                </div>
+                <h3 class="sim-scenario-title">Botnet C2 Takedown</h3>
+                <p class="sim-scenario-desc">Distributed IoT botnet staging a volumetric DDoS attack. Identify Command & Control (C2) domain beaconing, re-route malicious traffic to sinkhole nodes, and dismantle the swarm.</p>
+              </div>
+              <div>
+                <div class="sim-card-meta">
+                  <span>⏱ 6 mins</span>
+                  <span>🛡 300 XP</span>
+                  <span>🎯 Border Gateway</span>
+                </div>
+                <button type="button" class="btn-start-sim" data-sim-id="botnet">START SIMULATION →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 3: THREAT MAP                                               -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-threat-map" aria-labelledby="topbar-section-title">
+          <div class="card-header-row">
+            <div>
+              <h2 class="welcome-heading" style="font-size: 1.25rem;">GLOBAL THREAT INTERCEPTION GRID</h2>
+              <p class="welcome-sub">Real-time simulated telemetry tracking attack vectors across international nodes.</p>
+            </div>
+          </div>
+
+          <div class="threat-map-wrapper">
+            <!-- Canvas Map Engine -->
+            <canvas id="threat-map-canvas"></canvas>
+
+            <!-- Map HUD Stats -->
+            <div class="threat-map-hud">
+              <div class="map-stat-badge">
+                <span style="color: var(--color-text-dim)">TOTAL INTERCEPTED:</span>
+                <strong id="map-total-attacks" style="color: var(--neon-cyan); margin-left: 5px;">24,891</strong>
+              </div>
+              <div class="map-stat-badge">
+                <span style="color: var(--color-text-dim)">ATTACK RATE:</span>
+                <strong id="map-attack-rate" style="color: var(--neon-green); margin-left: 5px;">42 / sec</strong>
+              </div>
+              <div class="map-stat-badge">
+                <span style="color: var(--color-text-dim)">TOP TARGET:</span>
+                <strong style="color: #FFB300; margin-left: 5px;">Frankfurt Hub</strong>
+              </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="threat-map-legend">
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--cyber-red);"></span>
+                <span>Ransomware</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--neon-cyan);"></span>
+                <span>DDoS Swarm</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background: #FFB300;"></span>
+                <span>Credential Lure</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--accent-purple);"></span>
+                <span>Exfiltration</span>
+              </div>
+            </div>
+
+            <!-- Interactive Map Tooltip -->
+            <div class="map-tooltip" id="threat-map-tooltip"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 4: DETECTION LAB (TRIAGE QUIZ)                              -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-detection-lab" aria-labelledby="topbar-section-title">
+          <div class="cyber-card detection-lab-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title-text" style="font-size: 1.15rem;">DETECTION LAB // ARTIFACT TRIAGE QUIZ</h2>
+                <p class="welcome-sub" style="margin-top: 4px;">Inspect incoming digital artifacts. Determine whether they are safe or malicious.</p>
+              </div>
+              <div class="hud-score" id="quiz-score-badge">SCORE: 0 / 0</div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="quiz-progress-row">
+              <span id="quiz-question-counter">Question 1 of 10</span>
+              <span id="quiz-accuracy-rate" style="color: var(--neon-green)">Accuracy: 100%</span>
+            </div>
+            <div class="quiz-progress-bar-track">
+              <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+            </div>
+
+            <!-- Simulated Digital Artifact Frame -->
+            <div class="artifact-mockup-frame" id="artifact-frame">
+              <span class="artifact-type-tag" id="artifact-type-badge">EMAIL LURE</span>
+              <div class="artifact-field-row">
+                <span class="artifact-field-name">SOURCE:</span>
+                <span class="artifact-field-val" id="artifact-source">security@paypa1-update.com</span>
+              </div>
+              <div class="artifact-field-row">
+                <span class="artifact-field-name">TARGET:</span>
+                <span class="artifact-field-val" id="artifact-target">finance-dept@corporate.local</span>
+              </div>
+              <div class="artifact-field-row">
+                <span class="artifact-field-name">HEADER:</span>
+                <span class="artifact-field-val" id="artifact-subject">URGENT: Unauthorized access detected. Verify immediately.</span>
+              </div>
+              <div class="artifact-body-box" id="artifact-body-text">
+                Your enterprise account has been flagged for abnormal data transfers. Click here within 10 minutes to verify your credentials or your clearance will be revoked: http://login.paypa1-verify-secure.com/auth
+              </div>
+            </div>
+
+            <!-- Decision Buttons (Safe vs Malicious) -->
+            <div class="decision-buttons-row" id="decision-buttons-row">
+              <button type="button" class="btn-decision btn-decision-safe" id="btn-choice-safe">
+                <span>🛡️</span>
+                <span>SAFE</span>
+              </button>
+              <button type="button" class="btn-decision btn-decision-malicious" id="btn-choice-malicious">
+                <span>☣️</span>
+                <span>MALICIOUS</span>
+              </button>
+            </div>
+
+            <!-- Immediate Feedback Explanation Panel -->
+            <div class="quiz-feedback-box" id="quiz-feedback-box">
+              <div class="feedback-headline" id="feedback-headline">CORRECT // THREAT IDENTIFIED</div>
+              <div class="feedback-explanation" id="feedback-explanation">
+                Notice the typo-squatted domain "paypa1-update.com" using the digit "1" instead of the letter "l". Combined with extreme urgency and an unverified HTTP link, this is a classic credential harvesting lure.
+              </div>
+              <button type="button" class="cyber-btn primary-btn btn-next-question" id="btn-next-question">CONTINUE TO NEXT ARTIFACT →</button>
+            </div>
+
+            <!-- End of Quiz Round Card -->
+            <div id="quiz-completed-box" style="display: none; text-align: center; padding: 20px;">
+              <h3 class="outcome-title" style="color: var(--neon-cyan);">TRIAGE ROUND COMPLETED</h3>
+              <p class="welcome-sub" id="quiz-final-summary" style="margin-bottom: 20px;">You scored 9/10 (90% accuracy). Great vigilance!</p>
+              <button type="button" class="cyber-btn primary-btn" id="btn-restart-quiz" style="max-width: 260px; margin: 0 auto;">START NEW ROUND ↺</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 5: LEARNING PATH (COURSES, CHAPTERS, RUNNER & SIMULATOR)     -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-learning-path" aria-labelledby="topbar-section-title">
+          
+          <!-- SUBVIEW A: COURSES CATALOG -->
+          <div id="courses-catalog-container">
+            <div class="card-header-row" style="margin-bottom: 20px;">
+              <div>
+                <h2 class="welcome-heading" style="font-size: 1.25rem;">CYBERSECURITY TRAINING ACADEMY</h2>
+                <p class="welcome-sub">Structured, course-based curriculum with hands-on incident response simulators.</p>
+              </div>
+              <div class="course-filter-group" role="tablist" aria-label="Course level filters">
+                <button type="button" class="course-filter-btn active" data-filter="all">All Tracks</button>
+                <button type="button" class="course-filter-btn" data-filter="Beginner">Beginner</button>
+                <button type="button" class="course-filter-btn" data-filter="Intermediate">Intermediate</button>
+                <button type="button" class="course-filter-btn" data-filter="Advanced">Advanced</button>
+              </div>
+            </div>
+
+            <!-- Courses Grid -->
+            <div class="courses-catalog-grid" id="courses-grid-cards">
+              <!-- Rendered dynamically by dashboard.js:loadCourses() -->
+              <div class="course-card-skeleton">Loading training curriculum...</div>
+            </div>
+
+            <!-- Earned Badges Shelf -->
+            <div class="cyber-card" style="margin-top: 24px;">
+              <div class="card-header-row">
+                <h3 class="card-title-text">EARNED OPERATOR ACCREDITATIONS</h3>
+                <span id="badges-unlocked-summary" style="font-size: 0.72rem; color: var(--neon-green)">ACCREDITATION DIRECTORY</span>
+              </div>
+              <div class="badges-showcase-grid" id="profile-badges-container">
+                <div class="badge-item-card" data-badge="First Contain">
+                  <div class="badge-icon-disc">🛡️</div>
+                  <div class="badge-name">First Contain</div>
+                  <div class="badge-status-tag">Unlocked • L1</div>
+                </div>
+                <div class="badge-item-card" data-badge="Phishing Spotter">
+                  <div class="badge-icon-disc">🔍</div>
+                  <div class="badge-name">Phishing Spotter</div>
+                  <div class="badge-status-tag">Unlocked • L2</div>
+                </div>
+                <div class="badge-item-card" data-badge="Ransomware Buster">
+                  <div class="badge-icon-disc">🔐</div>
+                  <div class="badge-name">Ransomware Buster</div>
+                  <div class="badge-status-tag">Unlocked • L3</div>
+                </div>
+                <div class="badge-item-card" data-badge="Speed Runner">
+                  <div class="badge-icon-disc">⚡</div>
+                  <div class="badge-name">Speed Runner</div>
+                  <div class="badge-status-tag">Under Par Time</div>
+                </div>
+                <div class="badge-item-card" data-badge="Flawless">
+                  <div class="badge-icon-disc">💎</div>
+                  <div class="badge-name">Flawless Defender</div>
+                  <div class="badge-status-tag">Zero Mistakes</div>
+                </div>
+                <div class="badge-item-card" data-badge="Course Master">
+                  <div class="badge-icon-disc">🏆</div>
+                  <div class="badge-name">Curriculum Master</div>
+                  <div class="badge-status-tag">Complete Course</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBVIEW B: COURSE DETAIL & ORDERED CHAPTERS -->
+          <div id="course-detail-container" style="display: none;">
+            <div class="course-back-nav">
+              <button type="button" class="btn-subview-back" id="btn-back-to-courses">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                Back to Courses
+              </button>
+            </div>
+
+            <!-- Course Header Card -->
+            <div class="cyber-card course-hero-card" id="course-hero-card">
+              <div class="course-hero-left">
+                <div class="course-hero-badges">
+                  <span class="level-badge" id="course-detail-level">BEGINNER</span>
+                  <span class="course-duration-pill" id="course-detail-duration">⏱️ 45 MINS</span>
+                  <span class="course-rank-pill" id="course-detail-rank">🏆 RANK #1</span>
+                </div>
+                <h2 class="course-hero-title" id="course-detail-title">Malware Fundamentals</h2>
+                <p class="course-hero-desc" id="course-detail-desc">Understand what malware is, how different variants operate, how infections spread, and master containment and response in safe closed sandboxes.</p>
+              </div>
+              <div class="course-hero-right">
+                <div class="progress-ring-box">
+                  <svg class="progress-ring-svg" width="90" height="90">
+                    <circle class="ring-bg" cx="45" cy="45" r="38"></circle>
+                    <circle class="ring-val" id="course-detail-ring" cx="45" cy="45" r="38" stroke-dasharray="238.7" stroke-dashoffset="238.7"></circle>
+                  </svg>
+                  <div class="ring-label-text" id="course-detail-percent">0%</div>
+                </div>
+                <div class="ring-caption" id="course-detail-completed-ratio">0 / 3 CHAPTERS</div>
+              </div>
+            </div>
+
+            <!-- Ordered Chapters List -->
+            <div class="chapters-roadmap-container">
+              <h3 class="chapters-roadmap-title">COURSE CHAPTERS (STRICT ORDER UNLOCKING)</h3>
+              <p class="chapters-roadmap-subtitle">Chapters unlock sequentially. Complete each chapter's quiz and live simulator to open the next module.</p>
+              
+              <div class="chapters-list-cards" id="chapters-list-container">
+                <!-- Rendered dynamically by dashboard.js:renderCourseChapters() -->
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBVIEW C: 4-STEP CHAPTER RUNNER -->
+          <div id="chapter-runner-container" style="display: none;">
+            <div class="course-back-nav">
+              <button type="button" class="btn-subview-back" id="btn-back-to-course-detail">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                Back to Curriculum
+              </button>
+              <div class="chapter-par-hud">
+                <span class="par-tag">TARGET PAR TIME: <strong id="runner-par-time">180s</strong></span>
+                <span class="active-chap-badge" id="runner-chapter-badge">CHAPTER 1</span>
+              </div>
+            </div>
+
+            <!-- Stepper Progress Bar -->
+            <div class="chapter-stepper-bar">
+              <div class="step-node active" id="step-node-1" data-step="1">
+                <span class="step-num">1</span>
+                <span class="step-label">LEARN</span>
+              </div>
+              <div class="step-line" id="step-line-1"></div>
+              <div class="step-node" id="step-node-2" data-step="2">
+                <span class="step-num">2</span>
+                <span class="step-label">EXERCISES</span>
+              </div>
+              <div class="step-line" id="step-line-2"></div>
+              <div class="step-node" id="step-node-3" data-step="3">
+                <span class="step-num">3</span>
+                <span class="step-label">PRACTICAL</span>
+              </div>
+              <div class="step-line" id="step-line-3"></div>
+              <div class="step-node" id="step-node-4" data-step="4">
+                <span class="step-num">4</span>
+                <span class="step-label">SIMULATOR</span>
+              </div>
+            </div>
+
+            <!-- STEP 1: LEARN -->
+            <div class="chapter-step-panel active-step" id="step-content-1">
+              <div class="cyber-card">
+                <div class="step-panel-header">
+                  <h3 class="step-section-heading" id="lesson-panel-title">Understanding Malware & Threat Taxonomy</h3>
+                  <span class="step-tag-pill">FOUNDATIONAL THEORY</span>
+                </div>
+                
+                <div class="lesson-body-prose" id="lesson-panel-body">
+                  <!-- Lesson prose rendered dynamically -->
+                </div>
+
+                <!-- Interactive SVG / Visual Taxonomy Diagram -->
+                <div class="lesson-diagram-card" id="lesson-diagram-card">
+                  <!-- Diagram rendered dynamically -->
+                </div>
+
+                <!-- Real-world example box -->
+                <div class="lesson-example-card">
+                  <div class="example-title-row">
+                    <span class="example-icon">💡</span>
+                    <strong class="example-title">REAL-WORLD INCIDENT CASE STUDY</strong>
+                  </div>
+                  <p class="example-body-text" id="lesson-panel-example">A user downloads a free converter tool...</p>
+                </div>
+
+                <!-- Key Takeaways -->
+                <div class="lesson-takeaways-card">
+                  <h4 class="takeaways-title">KEY DEFENDER TAKEAWAYS</h4>
+                  <ul class="takeaways-list" id="lesson-panel-takeaways">
+                    <!-- Populated dynamically -->
+                  </ul>
+                </div>
+
+                <div class="step-nav-footer">
+                  <div></div>
+                  <button type="button" class="btn-step-next" id="btn-next-to-exercises">
+                    Proceed to Exercises (5 Qs)
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 2: EXERCISES (5 QUESTIONS) -->
+            <div class="chapter-step-panel" id="step-content-2" style="display: none;">
+              <div class="cyber-card">
+                <div class="step-panel-header">
+                  <div>
+                    <h3 class="step-section-heading">KNOWLEDGE CHECK EXERCISES</h3>
+                    <p class="welcome-sub" style="margin-top: 4px;">Answer all 5 questions. Score at least 60% (3 of 5) to unlock practical questions.</p>
+                  </div>
+                  <div class="exercises-score-badge" id="exercises-live-badge">0 / 5 ANSWERED</div>
+                </div>
+
+                <div class="exercises-questions-list" id="exercises-questions-list">
+                  <!-- Rendered dynamically -->
+                </div>
+
+                <div class="exercise-feedback-banner" id="exercises-feedback-banner" style="display: none;">
+                  <!-- Server feedback result -->
+                </div>
+
+                <div class="step-nav-footer">
+                  <button type="button" class="btn-step-prev" id="btn-back-to-learn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    Back to Lesson
+                  </button>
+                  <button type="button" class="btn-step-submit" id="btn-submit-exercises">
+                    Submit Answers & Validate
+                  </button>
+                  <button type="button" class="btn-step-next" id="btn-next-to-practical" style="display: none;">
+                    Proceed to Practical Questions
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 3: PRACTICAL QUESTIONS -->
+            <div class="chapter-step-panel" id="step-content-3" style="display: none;">
+              <div class="cyber-card">
+                <div class="step-panel-header">
+                  <div>
+                    <h3 class="step-section-heading">PRACTICAL EVIDENCE INVESTIGATION</h3>
+                    <p class="welcome-sub" style="margin-top: 4px;">Analyze the provided evidence telemetry and determine appropriate responder actions.</p>
+                  </div>
+                  <div class="exercises-score-badge" id="practical-live-badge">SCENARIO EVIDENCE</div>
+                </div>
+
+                <div class="practical-questions-list" id="practical-questions-list">
+                  <!-- Rendered dynamically with evidence snippet box -->
+                </div>
+
+                <div class="exercise-feedback-banner" id="practical-feedback-banner" style="display: none;">
+                  <!-- Feedback on practical questions -->
+                </div>
+
+                <div class="step-nav-footer">
+                  <button type="button" class="btn-step-prev" id="btn-back-to-exercises">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    Back to Exercises
+                  </button>
+                  <button type="button" class="btn-step-submit" id="btn-submit-practical">
+                    Validate Evidence Analysis
+                  </button>
+                  <button type="button" class="btn-step-next" id="btn-next-to-simulator" style="display: none;">
+                    Enter Simulator Mission Briefing
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 4: SIMULATOR (BRIEFING & LIVE LAB) -->
+            <div class="chapter-step-panel" id="step-content-4" style="display: none;">
+              <!-- Briefing Screen -->
+              <div class="cyber-card" id="sim-briefing-screen">
+                <div class="sandbox-security-badge" style="margin-bottom: 20px;">
+                  <span class="badge-icon">🛡️</span> Sandbox: nothing here affects your computer. All systems, files, and networks are in-memory browser simulations.
+                </div>
+
+                <div class="briefing-header-row">
+                  <div>
+                    <span class="threat-classification-tag" id="sim-threat-tag">THREAT: TROJAN DROPPER</span>
+                    <h2 class="briefing-mission-title" id="sim-mission-title">Mission: Trojan in a Download</h2>
+                    <p class="briefing-story-text" id="sim-story-text">An employee downloaded a third-party PDF utility...</p>
+                  </div>
+                </div>
+
+                <div class="briefing-meta-grid">
+                  <!-- Objectives -->
+                  <div class="briefing-box">
+                    <h4 class="briefing-box-title">PRIMARY MISSION OBJECTIVES</h4>
+                    <ul class="briefing-objectives-list" id="sim-objectives-list">
+                      <!-- Rendered dynamically -->
+                    </ul>
+                  </div>
+
+                  <!-- Tools & Whitelisted Commands -->
+                  <div class="briefing-box">
+                    <h4 class="briefing-box-title">SANCTIONED DEFENSE TOOLS</h4>
+                    <div class="tools-pills-wrap" id="sim-tools-wrap">
+                      <span class="tool-pill">hosts</span>
+                      <span class="tool-pill">ps</span>
+                      <span class="tool-pill">netstat</span>
+                      <span class="tool-pill">files</span>
+                      <span class="tool-pill">kill &lt;pid&gt;</span>
+                      <span class="tool-pill">quarantine &lt;file&gt;</span>
+                      <span class="tool-pill">block &lt;ip&gt;</span>
+                      <span class="tool-pill">isolate &lt;host&gt;</span>
+                      <span class="tool-pill">hint</span>
+                    </div>
+                    <div class="par-notice-box" style="margin-top: 14px;">
+                      ⏱️ Par Time: <strong id="briefing-par-seconds">180s</strong> • Faster completions earn bonus score!
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Difficulty Selector -->
+                <div class="difficulty-selection-row">
+                  <span class="diff-select-label">SELECT OPERATIONAL DIFFICULTY:</span>
+                  <div class="diff-btn-group" role="radiogroup" aria-label="Simulator difficulty">
+                    <button type="button" class="btn-diff-choice" data-diff="easy">
+                      <strong>EASY</strong>
+                      <span>1.5x Par Time • Relaxed Spread</span>
+                    </button>
+                    <button type="button" class="btn-diff-choice active" data-diff="medium">
+                      <strong>MEDIUM</strong>
+                      <span>Standard Par Time • Normal Spread</span>
+                    </button>
+                    <button type="button" class="btn-diff-choice" data-diff="hard">
+                      <strong>HARD</strong>
+                      <span>Aggressive Spread • Bonus XP</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="briefing-action-row">
+                  <button type="button" class="btn-step-prev" id="btn-back-to-practical-from-sim">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    Back to Evidence
+                  </button>
+                  <button type="button" class="btn-launch-sim-green" id="btn-start-countdown-sim">
+                    <span class="btn-pulse-disc"></span>
+                    START LIVE SIMULATION
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3-2-1 Countdown Overlay -->
+              <div class="sim-countdown-overlay" id="sim-countdown-overlay" style="display: none;">
+                <div class="countdown-modal-box">
+                  <div class="countdown-tag">INITIALIZING DEFENSIVE SANDBOX</div>
+                  <div class="countdown-digit" id="countdown-number">3</div>
+                  <div class="countdown-sub">Stand by for zero-hour simulated breach containment...</div>
+                </div>
+              </div>
+
+              <!-- Live Interactive Simulator Sandbox -->
+              <div class="live-simulator-container" id="live-simulator-active-view" style="display: none;">
+                <!-- Real-time HUD Header -->
+                <div class="sim-hud-header">
+                  <div class="hud-left">
+                    <div class="sandbox-security-badge" style="padding: 4px 10px; font-size: 0.72rem;">
+                      🛡️ Sandbox: nothing here affects your computer.
+                    </div>
+                    <span class="active-mission-tag" id="live-mission-name">TROJAN INVESTIGATION</span>
+                  </div>
+                  <div class="hud-center">
+                    <div class="timer-display-box">
+                      <span class="timer-label">ELAPSED:</span>
+                      <span class="timer-clock" id="live-timer-clock">00:00</span>
+                      <span class="par-limit-pill" id="live-par-pill">/ 03:00 PAR</span>
+                    </div>
+                  </div>
+                  <div class="hud-right">
+                    <button type="button" class="btn-sim-hint" id="btn-sim-request-hint" title="Request tactical hint (-15 pts)">
+                      💡 HINT (<span id="hints-used-count">0</span> USED)
+                    </button>
+                    <button type="button" class="btn-sim-complete" id="btn-finish-simulation">
+                      FINISH & SUBMIT CONTAINMENT
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Attack Progress & Infection Bar -->
+                <div class="sim-threat-meter-bar">
+                  <div class="threat-meter-label">
+                    <span>ATTACK PROGRESS / EXFILTRATION:</span>
+                    <strong id="live-threat-percent">0%</strong>
+                  </div>
+                  <div class="threat-bar-track">
+                    <div class="threat-bar-fill" id="live-threat-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <!-- Main Interactive Split Pane -->
+                <div class="sim-interactive-grid">
+                  <!-- Left: Network Map & Host Nodes -->
+                  <div class="sim-panel-box">
+                    <div class="panel-box-header">
+                      <span>NETWORK TOPOLOGY (LAB SUBSET)</span>
+                      <span class="status-indicator-live">LIVE TELEMETRY</span>
+                    </div>
+                    <div class="network-map-nodes" id="sim-network-nodes-container">
+                      <!-- Rendered dynamically -->
+                    </div>
+                    <div class="network-map-legend">
+                      <span><span class="legend-dot green"></span> Healthy</span>
+                      <span><span class="legend-dot red"></span> Infected</span>
+                      <span><span class="legend-dot gray"></span> Isolated</span>
+                    </div>
+                  </div>
+
+                  <!-- Middle: Simulated Interactive Terminal -->
+                  <div class="sim-panel-box sim-terminal-box">
+                    <div class="panel-box-header">
+                      <span>DEFENDER TERMINAL [BASH/POWERSHELL EMULATION]</span>
+                      <button type="button" class="btn-clear-term" id="btn-clear-term">Clear</button>
+                    </div>
+                    <div class="terminal-screen-output" id="terminal-screen-output">
+                      <div class="term-line term-banner">[SANDBOX INITIALIZED] All execution is sandboxed in memory.</div>
+                      <div class="term-line term-dim">Type 'help' for a list of valid commands or 'hosts' to view network.</div>
+                    </div>
+                    <form class="terminal-input-bar" id="terminal-input-form" autocomplete="off">
+                      <span class="term-prompt">operator@cybersim:~$</span>
+                      <input type="text" id="term-input-field" class="term-input" placeholder="Type command (e.g. hosts, ps, kill, block, hint)..." autofocus>
+                      <button type="submit" class="term-submit-btn">RUN</button>
+                    </form>
+                  </div>
+
+                  <!-- Right: Telemetry Feeds & Task Manager -->
+                  <div class="sim-panel-box">
+                    <div class="sim-tabs-header">
+                      <button type="button" class="sim-tab-btn active" data-tab="processes">Tasks / ps</button>
+                      <button type="button" class="sim-tab-btn" data-tab="netstat">Netstat</button>
+                      <button type="button" class="sim-tab-btn" data-tab="alerts">Alerts (<span id="alerts-unread-count">2</span>)</button>
+                      <button type="button" class="sim-tab-btn" data-tab="evidence">Notebook</button>
+                    </div>
+                    
+                    <div class="sim-tab-content-area" id="sim-tab-content-area">
+                      <!-- Process / Tasks Tab -->
+                      <div class="sim-tab-pane active" id="pane-processes">
+                        <div class="pane-table-wrap">
+                          <table class="sim-mini-table">
+                            <thead>
+                              <tr><th>PID</th><th>PROCESS</th><th>CPU</th><th>ACTION</th></tr>
+                            </thead>
+                            <tbody id="live-process-tbody">
+                              <!-- Live processes -->
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      <!-- Netstat Tab -->
+                      <div class="sim-tab-pane" id="pane-netstat" style="display: none;">
+                        <div class="pane-table-wrap">
+                          <table class="sim-mini-table">
+                            <thead>
+                              <tr><th>PROTO</th><th>LOCAL</th><th>REMOTE</th><th>STATE</th></tr>
+                            </thead>
+                            <tbody id="live-netstat-tbody">
+                              <!-- Live sockets -->
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      <!-- Alert Feed Tab -->
+                      <div class="sim-tab-pane" id="pane-alerts" style="display: none;">
+                        <div class="alerts-feed-scroll" id="live-alerts-feed">
+                          <!-- Incoming real-time security alerts -->
+                        </div>
+                      </div>
+
+                      <!-- Evidence Notebook Tab -->
+                      <div class="sim-tab-pane" id="pane-evidence" style="display: none;">
+                        <div class="evidence-notebook-content" id="live-evidence-list">
+                          <div class="empty-evidence-notice">No verified indicators logged yet. Run commands to collect forensic evidence.</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBVIEW D: COMPLETION & DEBRIEF SCREEN -->
+            <div class="chapter-step-panel" id="step-content-debrief" style="display: none;">
+              <div class="cyber-card debrief-main-card">
+                <div class="debrief-header-row">
+                  <div>
+                    <span class="debrief-status-pill" id="debrief-verdict-pill">CONTAINMENT MISSION SUCCESSFUL</span>
+                    <h2 class="debrief-heading-title" id="debrief-chapter-title">Chapter 1: What is malware? - Mission Complete</h2>
+                    <p class="welcome-sub" style="margin-top: 4px;">Incident containment verified by defensive telemetry auditor.</p>
+                  </div>
+                  <div class="debrief-score-display">
+                    <div class="debrief-score-val" id="debrief-final-score">940</div>
+                    <div class="debrief-score-sub">/ 1,000 TOTAL SCORE</div>
+                  </div>
+                </div>
+
+                <!-- Stats Summary Row -->
+                <div class="debrief-stats-grid">
+                  <div class="debrief-stat-card">
+                    <span class="d-label">TIME ELAPSED</span>
+                    <strong class="d-val" id="debrief-time-elapsed">112s</strong>
+                    <span class="d-sub" id="debrief-par-comparison">68s under par time</span>
+                  </div>
+                  <div class="debrief-stat-card">
+                    <span class="d-label">COMBINED ACCURACY</span>
+                    <strong class="d-val" id="debrief-accuracy">96%</strong>
+                    <span class="d-sub">Actions & Quizzes</span>
+                  </div>
+                  <div class="debrief-stat-card">
+                    <span class="d-label">CHAPTER RANKING</span>
+                    <strong class="d-val" id="debrief-rank">#1 OF 12</strong>
+                    <span class="d-sub" id="debrief-percentile">Top 8% of defenders</span>
+                  </div>
+                  <div class="debrief-stat-card">
+                    <span class="d-label">MISTAKES / HINTS</span>
+                    <strong class="d-val" id="debrief-mistakes-hints">0 / 0</strong>
+                    <span class="d-sub">Efficiency rating: 100%</span>
+                  </div>
+                </div>
+
+                <!-- Topic Scores Bar Chart -->
+                <div class="debrief-rubric-card">
+                  <h4 class="rubric-card-title">DEFENDER COMPETENCY BREAKDOWN</h4>
+                  <div class="rubric-bars-grid" id="debrief-topic-bars">
+                    <!-- Dynamic topic score bars -->
+                  </div>
+                </div>
+
+                <!-- Earned Badges Alert -->
+                <div class="debrief-badges-banner" id="debrief-badges-banner" style="display: none;">
+                  <span class="d-badge-icon">🏆</span>
+                  <div class="d-badge-text">
+                    <strong id="debrief-badge-name">Accreditation Earned: Flawless Containment</strong>
+                    <p>Added to your certified operator profile and global credentials.</p>
+                  </div>
+                </div>
+
+                <!-- Missed Items Review -->
+                <div class="debrief-review-card" id="debrief-review-card" style="display: none;">
+                  <h4 class="review-title">AREAS FOR REMEDIATION & REVIEW</h4>
+                  <div class="missed-items-list" id="debrief-missed-list">
+                    <!-- Populated dynamically with review links back to lesson -->
+                  </div>
+                </div>
+
+                <!-- Debrief Actions -->
+                <div class="debrief-action-buttons">
+                  <button type="button" class="btn-step-prev" id="btn-replay-chapter">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+                    Replay Simulation
+                  </button>
+                  <button type="button" class="btn-step-prev" id="btn-debrief-back-course">
+                    Course Curriculum
+                  </button>
+                  <button type="button" class="btn-step-next" id="btn-debrief-next-chapter">
+                    Proceed to Next Chapter
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 6: REPORTS & GLOBAL LEADERBOARD                             -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-reports" aria-labelledby="topbar-section-title">
+          
+          <!-- Reports Header with Sub-tabs -->
+          <div class="card-header-row" style="margin-bottom: 16px;">
+            <div>
+              <h2 class="welcome-heading" style="font-size: 1.25rem;">INCIDENTS & GLOBAL LEADERBOARDS</h2>
+              <p class="welcome-sub">Historical incident telemetry, anti-cheat ranking, and defensive percentiles.</p>
+            </div>
+            <div class="course-filter-group" role="tablist">
+              <button type="button" class="course-filter-btn active" id="tab-btn-leaderboard">Global Leaderboard</button>
+              <button type="button" class="course-filter-btn" id="tab-btn-incident-logs">Audit Reports & CSV</button>
+            </div>
+          </div>
+
+          <!-- LEADERBOARD PANEL -->
+          <div id="reports-leaderboard-panel">
+            <!-- Operator Rank Highlight Card -->
+            <div class="cyber-card user-standing-card" style="margin-bottom: 20px;">
+              <div class="standing-left">
+                <span class="standing-badge">DEFENSIVE STANDING</span>
+                <h3 class="standing-rank-heading" id="user-leaderboard-rank-text">Your Rank: #1 of 12 Operators</h3>
+                <p class="standing-sub-text" id="user-leaderboard-percentile-text">Top 8% worldwide in certified malware containment simulations.</p>
+              </div>
+              <div class="standing-right">
+                <div class="standing-metric-chip">
+                  <span class="chip-label">AVERAGE ACCURACY</span>
+                  <strong class="chip-val" id="user-standing-accuracy">96.4%</strong>
+                </div>
+                <div class="standing-metric-chip">
+                  <span class="chip-label">TOTAL ACCREDITED XP</span>
+                  <strong class="chip-val" id="user-standing-xp">1,850 XP</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="cyber-card">
+              <!-- Filter Toolbar -->
+              <div class="reports-toolbar">
+                <div class="reports-filter-group">
+                  <select id="leaderboard-course-select" class="search-input" style="width: 220px; cursor: pointer;">
+                    <option value="all">All Courses</option>
+                    <option value="malware-fundamentals" selected>Malware Fundamentals</option>
+                    <option value="ransomware-defense">Ransomware Defense</option>
+                    <option value="phishing-and-social-engineering">Phishing & Social Eng.</option>
+                    <option value="trojans-worms-and-botnets">Trojans & Botnets</option>
+                  </select>
+                  <select id="leaderboard-diff-select" class="search-input" style="width: 140px; cursor: pointer;">
+                    <option value="all">All Difficulties</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                  <select id="leaderboard-period-select" class="search-input" style="width: 140px; cursor: pointer;">
+                    <option value="all">All-Time</option>
+                    <option value="week">This Week</option>
+                    <option value="today">Today</option>
+                  </select>
+                </div>
+                <span id="leaderboard-total-count" style="font-size: 0.76rem; color: var(--color-text-dim);">Top 50 Operators</span>
+              </div>
+
+              <!-- Leaderboard Table -->
+              <div class="reports-table-container">
+                <table class="cyber-data-table" id="leaderboard-data-table">
+                  <thead>
+                    <tr>
+                      <th>RANK</th>
+                      <th>OPERATOR</th>
+                      <th>COURSE</th>
+                      <th>CHAPTER</th>
+                      <th>DIFFICULTY</th>
+                      <th>SCORE</th>
+                      <th>ACCURACY</th>
+                      <th>TIME</th>
+                      <th>TIMESTAMP</th>
+                    </tr>
+                  </thead>
+                  <tbody id="leaderboard-table-body">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- AUDIT LOGS PANEL (Initially hidden) -->
+          <div id="reports-audit-panel" style="display: none;">
+            <div class="cyber-card">
+              <div class="card-header-row">
+                <div>
+                  <h3 class="card-title-text" style="font-size: 1.15rem;">INCIDENT AUDIT LOGS & CSV</h3>
+                  <p class="welcome-sub" style="margin-top: 4px;">Historical archive of completed malware defense exercises.</p>
+                </div>
+                <button type="button" class="btn-export-csv" id="btn-export-csv" aria-label="Export table as CSV">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>EXPORT CSV</span>
+                </button>
+              </div>
+
+              <!-- Filter Controls -->
+              <div class="reports-toolbar">
+                <div class="reports-filter-group">
+                  <input type="text" id="reports-search-input" class="search-input" placeholder="Filter by scenario..." style="width: 200px;">
+                  <select id="reports-diff-select" class="search-input" style="width: 140px; cursor: pointer;">
+                    <option value="all">All Difficulties</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </div>
+                <span id="reports-record-count" style="font-size: 0.76rem; color: var(--color-text-dim);">Showing 6 reports</span>
+              </div>
+
+              <!-- Reports Data Table -->
+              <div class="reports-table-container">
+                <table class="cyber-data-table" id="reports-data-table">
+                  <thead>
+                    <tr>
+                      <th data-sort="date">DATE / TIME ↕</th>
+                      <th data-sort="name">SCENARIO ↕</th>
+                      <th data-sort="diff">DIFFICULTY ↕</th>
+                      <th data-sort="score">FINAL SCORE ↕</th>
+                      <th data-sort="infection">INFECTION STOPPED ↕</th>
+                      <th>ACTIONS APPLIED</th>
+                      <th>OUTCOME</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reports-table-body">
+                    <!-- Populated dynamically via JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 7: SETTINGS                                                 -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-settings" aria-labelledby="topbar-section-title">
+          <div class="settings-grid">
+            <!-- Visuals Card -->
+            <div class="cyber-card">
+              <h3 class="card-title-text" style="margin-bottom: 16px;">GRAPHICS & ANIMATIONS</h3>
+              
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">Matrix Code Rain Background</span>
+                  <span class="setting-sub">Render floating canvas matrix rain stream</span>
+                </div>
+                <label class="cyber-switch" aria-label="Toggle matrix rain background">
+                  <input type="checkbox" id="setting-toggle-matrix" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">High-Performance 60 FPS Engine</span>
+                  <span class="setting-sub">Continuous dynamic graph and arc interpolation</span>
+                </div>
+                <label class="cyber-switch" aria-label="Toggle 60fps animations">
+                  <input type="checkbox" id="setting-toggle-fps" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">Reduced Motion Respect</span>
+                  <span class="setting-sub">Automatically disable intensive motion on OS request</span>
+                </div>
+                <label class="cyber-switch" aria-label="Toggle reduced motion preference">
+                  <input type="checkbox" id="setting-toggle-motion" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Audio & Theme Card -->
+            <div class="cyber-card">
+              <h3 class="card-title-text" style="margin-bottom: 16px;">THEME & SOUND</h3>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">Synthetic Web Audio Effects</span>
+                  <span class="setting-sub">Synthesized cyber clicks, alarms and telemetry chimes</span>
+                </div>
+                <label class="cyber-switch" aria-label="Toggle cyber audio effects">
+                  <input type="checkbox" id="setting-toggle-sound" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">Accent Theme Palette</span>
+                  <span class="setting-sub">Select neon HUD highlighting hue</span>
+                </div>
+                <div class="theme-swatches-row" role="radiogroup" aria-label="Theme accent color selection">
+                  <button type="button" class="theme-swatch swatch-cyan active" data-color="cyan" aria-label="Cyan accent"></button>
+                  <button type="button" class="theme-swatch swatch-green" data-color="green" aria-label="Green accent"></button>
+                  <button type="button" class="theme-swatch swatch-purple" data-color="purple" aria-label="Purple accent"></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Reset Progress Card -->
+            <div class="cyber-card" style="grid-column: 1 / -1;">
+              <h3 class="card-title-text" style="color: var(--cyber-red); margin-bottom: 8px;">DANGER ZONE</h3>
+              <p class="welcome-sub" style="margin-bottom: 18px;">Reset simulator performance metrics, unlock state, and saved simulation reports.</p>
+              <button type="button" class="btn-sidebar-logout" id="btn-reset-simulator-data" style="max-width: 240px; border-color: var(--cyber-red);">
+                <span>RESET ALL PROGRESS</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 8: OPERATOR PROFILE                                         -->
+        <!-- ================================================================ -->
+        <section class="dash-view-panel" id="view-profile" aria-labelledby="topbar-section-title">
+          
+          <!-- Profile SOC Command Center Header Banner -->
+          <div class="profile-soc-header">
+            <div class="profile-header-meta">
+              <div class="soc-badge">
+                <span class="soc-pulse-dot"></span>
+                <span class="soc-badge-text">SOC OPERATOR DOSSIER // LEVEL 5 CLEARANCE</span>
+              </div>
+              <h1 class="profile-main-title">OPERATOR SECURITY DOSSIER</h1>
+              <p class="profile-main-subtitle">Tactical identity coordinates, real-time security postures, and cryptographic credentials.</p>
+            </div>
+            <div class="profile-header-actions">
+              <div class="perimeter-status-pill" id="profile-email-badge">
+                <span class="status-indicator-dot" id="profile-clearance-dot"></span>
+                <span id="profile-clearance-pill">Email verified</span>
+              </div>
+              <div class="soc-system-pill">
+                <span class="soc-system-label">NODE:</span>
+                <span class="soc-system-val">CYBERSIM-ALPHA</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alert / Feedback Banner for Profile -->
+          <div id="profile-alert" class="system-alert" role="alert" aria-live="polite">
+            <span class="alert-icon" id="profile-alert-icon">!</span>
+            <span class="alert-msg" id="profile-alert-msg"></span>
+          </div>
+
+          <!-- A. OPERATOR IDENTITY HERO CARD -->
+          <div class="cyber-card profile-identity-hero">
+            <div class="identity-hero-grid">
+              
+              <!-- Circular Avatar Column with HUD Ring & Actions -->
+              <div class="identity-avatar-col">
+                <div class="profile-avatar-disc" id="profile-avatar-preview-wrap" role="button" tabindex="0" title="Click to upload profile photo" aria-label="Upload operator avatar" style="width: 110px; height: 110px; min-width: 110px; min-height: 110px; max-width: 110px; max-height: 110px; border-radius: 50%; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                  <img id="profile-avatar-image" class="profile-avatar-img" src="" alt="Operator Avatar" style="display: none; width: 100%; height: 100%; max-width: 110px; max-height: 110px; object-fit: cover; border-radius: 50%;">
+                  <div id="profile-avatar-initials" class="profile-avatar-monogram">OP</div>
+                  <div class="avatar-ring-glow"></div>
+                  <div class="avatar-hud-corners"></div>
+                </div>
+                
+                <div class="avatar-controls">
+                  <input type="file" id="profile-avatar-file-input" accept="image/png,image/jpeg,image/webp" style="display: none;" aria-label="Upload avatar image file">
+                  <button type="button" class="cyber-btn primary-btn btn-xs" id="btn-trigger-upload-avatar">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <span>Change photo</span>
+                  </button>
+                  <button type="button" class="cyber-btn btn-xs btn-remove" id="btn-remove-avatar">
+                    <span>Remove</span>
+                  </button>
+                </div>
+                <span class="field-error-msg" id="profile-avatar-error"></span>
+              </div>
+
+              <!-- Identity Meta Details & Animated XP Progress -->
+              <div class="identity-meta-col">
+                <div class="identity-name-row">
+                  <h2 class="operator-fullname" id="profile-card-name">Operator</h2>
+                  <span class="operator-handle" id="profile-card-handle">@operator</span>
+                  <span class="operator-id-tag" id="profile-card-id">ID: OP-847291</span>
+                </div>
+
+                <div class="identity-tech-meta">
+                  <div class="meta-item">
+                    <span class="meta-label">MEMBER SINCE:</span>
+                    <span class="meta-val" id="profile-card-joined">Mar 15, 2024</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="meta-label">SIMULATIONS COMPLETED:</span>
+                    <span class="meta-val" id="profile-card-sims">8 Labs</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="meta-label">CURRENT CLEARANCE:</span>
+                    <span class="meta-val rank-val" id="profile-card-rank">Cyber Defender</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="meta-label">TOTAL XP:</span>
+                    <span class="meta-val xp-val" id="profile-card-xp">1,850 XP</span>
+                  </div>
+                </div>
+
+                <!-- Animated XP Progress Bar Toward Next Rank -->
+                <div class="rank-progress-block">
+                  <div class="rank-progress-labels">
+                    <span class="rank-cur-text" id="profile-rank-current">Current: Cyber Defender</span>
+                    <span class="rank-xp-ratio" id="profile-xp-ratio">1,850 / 3,000 XP</span>
+                    <span class="rank-next-text" id="profile-rank-next">Next: Senior Analyst</span>
+                  </div>
+                  <div class="rank-progress-track">
+                    <div class="rank-progress-fill" id="profile-xp-bar" style="width: 61%;">
+                      <div class="rank-progress-glow"></div>
+                    </div>
+                  </div>
+                  <div class="rank-progress-caption">
+                    <span id="profile-xp-needed">1,150 XP remaining to unlock Senior Analyst clearance</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- B. SECURITY OVERVIEW (4 Dedicated Cards in Responsive 4-Column Grid) -->
+          <div class="security-overview-section">
+            <div class="section-title-bar">
+              <span class="sec-dot"></span>
+              <h3 class="section-heading">SECURITY OVERVIEW</h3>
+              <span class="sec-line"></span>
+            </div>
+
+            <div class="security-cards-grid">
+              <!-- Card 1: Email Verification Status -->
+              <div class="cyber-card sec-status-card" id="card-sec-email">
+                <div class="sec-card-top">
+                  <div class="sec-card-icon-wrap icon-cyan">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                  </div>
+                  <span class="sec-status-pill status-verified" id="sec-pill-email">VERIFIED</span>
+                </div>
+                <div class="sec-card-body">
+                  <h4 class="sec-card-title">Email Verification</h4>
+                  <p class="sec-card-desc" id="sec-desc-email">Primary communication relay verified and protected.</p>
+                </div>
+                <div class="sec-card-footer">
+                  <span class="sec-sub-info" id="sec-info-email">Relay: Active</span>
+                </div>
+              </div>
+
+              <!-- Card 2: Password Security Status -->
+              <div class="cyber-card sec-status-card" id="card-sec-password">
+                <div class="sec-card-top">
+                  <div class="sec-card-icon-wrap icon-purple">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                  </div>
+                  <span class="sec-status-pill status-strong" id="sec-pill-password">STRONG</span>
+                </div>
+                <div class="sec-card-body">
+                  <h4 class="sec-card-title">Password Security</h4>
+                  <p class="sec-card-desc">Bcrypt salted hashing (10 rounds) with SMTP OTP rotation.</p>
+                </div>
+                <div class="sec-card-footer">
+                  <span class="sec-sub-info" id="sec-info-pass">Encrypted & Secure</span>
+                </div>
+              </div>
+
+              <!-- Card 3: Two-Factor Authentication Status -->
+              <div class="cyber-card sec-status-card" id="card-sec-2fa">
+                <div class="sec-card-top">
+                  <div class="sec-card-icon-wrap icon-green">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                  </div>
+                  <span class="sec-status-pill status-disabled" id="sec-pill-2fa">DISABLED</span>
+                </div>
+                <div class="sec-card-body">
+                  <h4 class="sec-card-title">Two-Factor Auth</h4>
+                  <p class="sec-card-desc">Secondary biometric or one-time challenge authorization layer.</p>
+                </div>
+                <div class="sec-card-footer">
+                  <button type="button" class="btn-sec-action" id="btn-toggle-2fa">Enable 2FA</button>
+                </div>
+              </div>
+
+              <!-- Card 4: Account Security Status -->
+              <div class="cyber-card sec-status-card" id="card-sec-account">
+                <div class="sec-card-top">
+                  <div class="sec-card-icon-wrap icon-cyan">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                  </div>
+                  <span class="sec-status-pill status-verified" id="sec-pill-account">OPTIMAL</span>
+                </div>
+                <div class="sec-card-body">
+                  <h4 class="sec-card-title">Account Security</h4>
+                  <p class="sec-card-desc">Clearance active with zero security flags or anomalies detected.</p>
+                </div>
+                <div class="sec-card-footer">
+                  <span class="sec-sub-info">Clearance: Level 5</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MAIN PROFILE 2-COLUMN GRID (Personal Info & Preferences on Left | Account Security & Danger Zone on Right) -->
+          <div class="profile-layout-grid">
+
+            <!-- LEFT COLUMN: Personal Information & Account Preferences -->
+            <div class="profile-col">
+
+              <!-- C. Personal Information Card -->
+              <div class="cyber-card profile-details-card">
+                <div class="profile-card-title">
+                  <div class="card-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                  </div>
+                  <span>Personal Information</span>
+                </div>
+                <p class="welcome-sub" style="margin-bottom: 20px;">Update your operator callsign, contact coordinates, and identification records.</p>
+
+                <form id="form-profile-details" novalidate autocomplete="off">
+                  <!-- Full Name -->
+                  <div class="cyber-input-group">
+                    <label for="profile-input-fullname" class="cyber-label">OPERATOR FULL NAME</label>
+                    <div class="input-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                      </span>
+                      <input type="text" id="profile-input-fullname" class="cyber-input" placeholder="e.g. Alex Vance" required>
+                    </div>
+                    <span class="field-error-msg" id="profile-fullname-error"></span>
+                  </div>
+
+                  <!-- Username -->
+                  <div class="cyber-input-group">
+                    <label for="profile-input-username" class="cyber-label">CODENAME / USERNAME</label>
+                    <div class="input-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"></path></svg>
+                      </span>
+                      <input type="text" id="profile-input-username" class="cyber-input" placeholder="e.g. agent_zero" required>
+                    </div>
+                    <span class="field-error-msg" id="profile-username-error"></span>
+                  </div>
+
+                  <!-- Email Address -->
+                  <div class="cyber-input-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <label for="profile-input-email" class="cyber-label" style="margin-bottom: 0;">PRIMARY RELAY EMAIL</label>
+                      <button type="button" class="btn-link-action" id="btn-trigger-change-email" title="Change email address via verification">Change email</button>
+                    </div>
+                    <div class="input-container readonly-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                      </span>
+                      <input type="email" id="profile-input-email" class="cyber-input input-readonly" readonly placeholder="operator@cybersim.local" aria-readonly="true">
+                      <span class="readonly-badge" id="profile-email-readonly-badge">VERIFIED</span>
+                    </div>
+                    <span class="field-error-msg" id="profile-email-error"></span>
+                  </div>
+
+                  <!-- Phone Number -->
+                  <div class="cyber-input-group">
+                    <label for="profile-input-phone" class="cyber-label">EMERGENCY COMM PHONE</label>
+                    <div class="input-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                      </span>
+                      <input type="tel" id="profile-input-phone" class="cyber-input" placeholder="+1 (555) 019-2831">
+                    </div>
+                    <span class="field-error-msg" id="profile-phone-error"></span>
+                  </div>
+
+                  <div class="form-btn-row">
+                    <button type="submit" class="cyber-btn primary-btn" id="btn-save-profile" disabled>
+                      <span class="btn-text">Save changes</span>
+                    </button>
+                    <button type="button" class="cyber-btn secondary-btn" id="btn-cancel-profile" style="display: none;">
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- E. Account Preferences Card -->
+              <div class="cyber-card profile-preferences-card">
+                <div class="profile-card-title">
+                  <div class="card-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                  </div>
+                  <span>Account Preferences</span>
+                </div>
+                <p class="welcome-sub" style="margin-bottom: 20px;">Configure communication alerts, telemetry sound effects, and cockpit theme visuals.</p>
+
+                <div class="preferences-list">
+                  <!-- Pref 1: Email Notifications -->
+                  <div class="pref-toggle-item">
+                    <div class="pref-meta">
+                      <span class="pref-title">Email Notifications</span>
+                      <span class="pref-desc">Receive lab clearance notifications and threat bulletins via SMTP</span>
+                    </div>
+                    <label class="cyber-switch">
+                      <input type="checkbox" id="pref-email-notifs" checked>
+                      <span class="cyber-slider"></span>
+                    </label>
+                  </div>
+
+                  <!-- Pref 2: Security Alerts -->
+                  <div class="pref-toggle-item">
+                    <div class="pref-meta">
+                      <span class="pref-title">Real-time Security Alerts</span>
+                      <span class="pref-desc">Instant tactical alerts during live malware simulations</span>
+                    </div>
+                    <label class="cyber-switch">
+                      <input type="checkbox" id="pref-security-alerts" checked>
+                      <span class="cyber-slider"></span>
+                    </label>
+                  </div>
+
+                  <!-- Pref 3: Audio Effects -->
+                  <div class="pref-toggle-item">
+                    <div class="pref-meta">
+                      <span class="pref-title">Synthetic Audio Engine</span>
+                      <span class="pref-desc">Cybernetic sound effects for containment clicks and alarms</span>
+                    </div>
+                    <label class="cyber-switch">
+                      <input type="checkbox" id="pref-sound-effects" checked>
+                      <span class="cyber-slider"></span>
+                    </label>
+                  </div>
+
+                  <!-- Pref 4: Matrix Rain Animation -->
+                  <div class="pref-toggle-item">
+                    <div class="pref-meta">
+                      <span class="pref-title">Matrix Digital Rain</span>
+                      <span class="pref-desc">Ambient cyber stream canvas animation in background</span>
+                    </div>
+                    <label class="cyber-switch">
+                      <input type="checkbox" id="pref-matrix-rain" checked>
+                      <span class="cyber-slider"></span>
+                    </label>
+                  </div>
+
+                  <!-- Appearance: Accent Color Swatches -->
+                  <div class="pref-color-block">
+                    <span class="pref-title">Cockpit Accent Theme</span>
+                    <span class="pref-desc">Choose primary neon colorway for HUD borders and highlights</span>
+                    <div class="theme-swatches-wrap" style="margin-top: 10px;">
+                      <button type="button" class="theme-swatch swatch-cyan active" data-color="cyan" title="Neon Cyan (#00F0FF)"></button>
+                      <button type="button" class="theme-swatch swatch-green" data-color="green" title="Neon Green (#00FFA3)"></button>
+                      <button type="button" class="theme-swatch swatch-purple" data-color="purple" title="Cyber Purple (#8B5CF6)"></button>
+                      <button type="button" class="theme-swatch swatch-red" data-color="red" title="Danger Red (#FF3158)"></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: Account Security (OTP Password Rotation) & Danger Zone -->
+            <div class="profile-col">
+
+              <!-- D. Account Security Card -->
+              <div class="cyber-card profile-security-card">
+                <div class="profile-card-title">
+                  <div class="card-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                  </div>
+                  <span>Account Security & Password Rotation</span>
+                </div>
+                <p class="welcome-sub" style="margin-bottom: 20px;">Verify your registered identity via Nodemailer SMTP one-time passcode to update your encryption key.</p>
+
+                <!-- Step 1: Registered Masked Email & Send OTP Button -->
+                <div id="profile-otp-stage-1">
+                  <div class="cyber-input-group">
+                    <label for="profile-otp-email" class="cyber-label">REGISTERED VERIFICATION RELAY</label>
+                    <div class="input-container readonly-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                      </span>
+                      <input type="text" id="profile-otp-email" class="cyber-input input-readonly" readonly aria-readonly="true" value="v*****7@gmail.com">
+                    </div>
+                    <span class="field-hint" style="margin-top: 4px; display: block;">A secure 6-digit cryptographic code will be dispatched to this registered inbox.</span>
+                    <span class="field-error-msg" id="profile-otp-email-error"></span>
+                  </div>
+
+                  <div style="margin-bottom: 18px;">
+                    <button type="button" class="cyber-btn btn-purple-primary" id="btn-send-pass-otp" style="width: 100%;">
+                      <span id="btn-send-pass-otp-text">Send OTP</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Step 2: 6-Digit OTP Entry, Countdown, Verify & Resend -->
+                <div id="profile-otp-stage-2" style="display: none; margin-bottom: 20px;">
+                  <div class="cyber-input-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <label class="cyber-label" style="margin-bottom: 0;">ENTER 6-DIGIT CODE</label>
+                      <span id="profile-otp-timer-hint" class="field-hint" style="color: var(--neon-cyan); margin: 0; font-family: var(--font-cyber); font-weight: 700;">VALID: 05:00</span>
+                    </div>
+                    <div class="otp-container profile-otp-container" role="group" aria-label="6-digit profile verification code">
+                      <input type="text" maxlength="1" class="otp-box profile-otp-box" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+                      <input type="text" maxlength="1" class="otp-box profile-otp-box" inputmode="numeric" aria-label="Digit 2">
+                      <input type="text" maxlength="1" class="otp-box profile-otp-box" inputmode="numeric" aria-label="Digit 3">
+                      <input type="text" maxlength="1" class="otp-box profile-otp-box" inputmode="numeric" aria-label="Digit 4">
+                      <input type="text" maxlength="1" class="otp-box profile-otp-box" inputmode="numeric" aria-label="Digit 5">
+                      <input type="text" maxlength="1" class="otp-box profile-otp-box" inputmode="numeric" aria-label="Digit 6">
+                    </div>
+                    <span class="field-error-msg" id="profile-otp-error"></span>
+                  </div>
+
+                  <div style="display: flex; gap: 12px; margin-top: 14px;">
+                    <button type="button" class="cyber-btn primary-btn" id="btn-confirm-pass-otp" style="flex: 1;">
+                      <span id="btn-confirm-pass-otp-text">Verify code ✓</span>
+                    </button>
+                    <button type="button" class="cyber-btn secondary-btn" id="btn-resend-pass-otp" disabled style="padding: 0 16px; font-size: 0.8rem; white-space: nowrap;">
+                      <span id="btn-resend-pass-otp-text">Resend (30s)</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- OTP Confirmed State Banner -->
+                <div id="profile-otp-verified-badge" class="otp-success-banner" style="display: none; margin-bottom: 18px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="verified-icon" style="font-size: 1.25rem; color: var(--neon-green); font-weight: 800;">✓</span>
+                    <div>
+                      <strong style="color: var(--neon-green); font-size: 0.85rem; letter-spacing: 0.05em; font-family: var(--font-cyber);">CODE VERIFIED // IDENTITY CONFIRMED</strong>
+                      <p style="margin: 2px 0 0 0; font-size: 0.72rem; color: var(--color-text-dim);">Authentication successful. Enter your new password below.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 3: Set New Password Form -->
+                <form id="form-password-otp" novalidate autocomplete="off" style="display: none;">
+                  <div class="cyber-input-group">
+                    <label for="profile-new-password" class="cyber-label">NEW ENCRYPTION KEY (MIN 8 CHARS)</label>
+                    <div class="input-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                      </span>
+                      <input type="password" id="profile-new-password" class="cyber-input" placeholder="Create strong password" required disabled>
+                      <button type="button" class="field-action-btn eye-toggle" id="profile-eye-toggle-new" aria-label="Toggle password visibility">
+                        <svg class="eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <svg class="eye-closed" style="display: none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                      </button>
+                    </div>
+                    
+                    <!-- Password Strength Meter -->
+                    <div class="password-strength-container" style="margin-top: 8px;">
+                      <div class="strength-track">
+                        <div class="strength-segment" id="profile-strength-seg-1"></div>
+                        <div class="strength-segment" id="profile-strength-seg-2"></div>
+                        <div class="strength-segment" id="profile-strength-seg-3"></div>
+                        <div class="strength-segment" id="profile-strength-seg-4"></div>
+                      </div>
+                      <span class="strength-label" id="profile-strength-label">STRENGTH: ---</span>
+                    </div>
+                    <span class="field-error-msg" id="profile-new-password-error"></span>
+                  </div>
+
+                  <!-- Confirm New Password -->
+                  <div class="cyber-input-group">
+                    <label for="profile-confirm-password" class="cyber-label">CONFIRM ENCRYPTION KEY</label>
+                    <div class="input-container">
+                      <span class="field-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                      </span>
+                      <input type="password" id="profile-confirm-password" class="cyber-input" placeholder="Re-enter new password" required disabled>
+                    </div>
+                    <span class="field-error-msg" id="profile-confirm-password-error"></span>
+                  </div>
+
+                  <button type="submit" class="cyber-btn primary-btn" id="btn-submit-new-password" style="width: 100%; margin-top: 10px;" disabled>
+                    <span>SAVE NEW PASSWORD</span>
+                  </button>
+                </form>
+              </div>
+
+              <!-- F. Danger Zone Card -->
+              <div class="cyber-card profile-danger-card">
+                <div class="profile-card-title danger-title">
+                  <div class="card-icon-badge badge-danger">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                  </div>
+                  <span>Danger Zone // Terminal Purge</span>
+                </div>
+                <p class="welcome-sub" style="margin-bottom: 18px;">
+                  Permanently delete your operator credentials, earned simulation XP, telemetry logs, and security clearance. This action cannot be reversed.
+                </p>
+                <button type="button" class="btn-danger-outline" id="btn-trigger-delete-account">
+                  <span>Delete account</span>
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- FULL-SCREEN INTERACTIVE SCENARIO MODAL                                 -->
+  <!-- ====================================================================== -->
+  <div class="sim-modal-overlay" id="sim-active-modal" role="dialog" aria-modal="true" aria-labelledby="modal-sim-name">
+    <div class="sim-modal-container">
+      
+      <!-- Top Modal Header -->
+      <div class="sim-modal-header">
+        <div class="sim-modal-title-wrap">
+          <span style="font-size: 1.5rem;" id="modal-sim-icon">🔒</span>
+          <div>
+            <h2 class="sim-modal-title" id="modal-sim-name">Ransomware Outbreak Containment</h2>
+            <span class="difficulty-badge diff-hard" id="modal-sim-diff">HARD LAB</span>
+          </div>
+          <div class="sandbox-security-badge" style="padding: 4px 10px; font-size: 0.72rem; margin-left: 12px;">
+            🛡️ Sandbox: nothing here affects your computer.
+          </div>
+        </div>
+
+        <div class="sim-telemetry-hud">
+          <div class="hud-item">
+            <span>TIMER:</span>
+            <span class="hud-timer" id="sim-countdown-timer">01:00</span>
+          </div>
+          <div class="hud-item">
+            <span>SCORE:</span>
+            <span class="hud-score" id="sim-live-score">1000</span>
+          </div>
+          <button type="button" class="btn-close-sim" id="btn-abort-simulation" aria-label="Abort and exit simulation">&times;</button>
+        </div>
+      </div>
+
+      <!-- Infection Meter Track -->
+      <div class="infection-bar-track">
+        <div class="infection-bar-fill" id="sim-infection-fill"></div>
+      </div>
+
+      <!-- Simulation Core Body -->
+      <div class="sim-modal-body">
+        <!-- Left: Interactive Topology Canvas -->
+        <div class="sim-topology-view">
+          <canvas id="sim-topology-canvas"></canvas>
+        </div>
+
+        <!-- Right: Control Deck & Actions -->
+        <div class="sim-controls-deck">
+          <h3 class="deck-section-title">>_ DEFENDER COUNTERMEASURES</h3>
+          <div class="defender-actions-list">
+            <button type="button" class="btn-action action-isolate" data-action="isolate">
+              <span class="action-icon">✂️</span>
+              <div class="action-details">
+                <span>Isolate Compromised Host</span>
+                <span class="action-desc">Sever subnet interface to halt lateral spread</span>
+              </div>
+            </button>
+
+            <button type="button" class="btn-action action-block" data-action="block">
+              <span class="action-icon">⛔</span>
+              <div class="action-details">
+                <span>Block External C2 IP</span>
+                <span class="action-desc">Blacklist attacker beacon at perimeter firewall</span>
+              </div>
+            </button>
+
+            <button type="button" class="btn-action" data-action="scan">
+              <span class="action-icon">🔍</span>
+              <div class="action-details">
+                <span>Run Heuristic Scan</span>
+                <span class="action-desc">Identify infected processes and dormant droppers</span>
+              </div>
+            </button>
+
+            <button type="button" class="btn-action" data-action="restore">
+              <span class="action-icon">🔄</span>
+              <div class="action-details">
+                <span>Restore Clean Backup</span>
+                <span class="action-desc">Roll back encrypted storage from air-gapped snapshots</span>
+              </div>
+            </button>
+
+            <button type="button" class="btn-action" data-action="ignore" style="opacity: 0.65;">
+              <span class="action-icon">⏳</span>
+              <div class="action-details">
+                <span>Monitor / Wait</span>
+                <span class="action-desc">Observe telemetry without applying interventions</span>
+              </div>
+            </button>
+          </div>
+
+          <h3 class="deck-section-title">>_ INCIDENT TELEMETRY LOG</h3>
+          <div class="sim-live-terminal" id="sim-scenario-terminal">
+            <p>> [T+0s] Simulation initialized. Patient Zero identified on Workstation-1.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Outcome Debrief Overlay -->
+      <div class="sim-outcome-overlay" id="sim-outcome-overlay">
+        <div class="outcome-grade-badge" id="outcome-grade" style="color: var(--neon-green)">S</div>
+        <h3 class="outcome-title" id="outcome-title">PERIMETER CONTAINED // THREAT NEUTRALIZED</h3>
+        
+        <div class="outcome-score-row">
+          <div class="outcome-metric-pill">
+            <span style="color: var(--color-text-dim)">FINAL SCORE:</span>
+            <strong id="outcome-final-score" style="color: var(--neon-cyan)">940 PTS</strong>
+          </div>
+          <div class="outcome-metric-pill">
+            <span style="color: var(--color-text-dim)">CONTAINMENT:</span>
+            <strong id="outcome-stopped-pct" style="color: var(--neon-green)">92% STOPPED</strong>
+          </div>
+          <div class="outcome-metric-pill">
+            <span style="color: var(--color-text-dim)">RESPONSE TIME:</span>
+            <strong id="outcome-elapsed-time" style="color: #FFB300">24s</strong>
+          </div>
+        </div>
+
+        <div class="outcome-educational-box" id="outcome-debrief-text">
+          <!-- Populated dynamically with real-world cybersecurity explanation -->
+        </div>
+
+        <div class="outcome-actions-row">
+          <button type="button" class="cyber-btn" id="btn-replay-sim" style="width: auto; padding: 0 20px;">REPLAY LAB ↺</button>
+          <button type="button" class="cyber-btn primary-btn" id="btn-exit-sim" style="width: auto; padding: 0 24px;">RETURN TO DASHBOARD →</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- CHANGE EMAIL VERIFICATION MODAL                                        -->
+  <!-- ====================================================================== -->
+  <div class="sim-modal-overlay" id="change-email-modal" role="dialog" aria-modal="true" aria-labelledby="change-email-title">
+    <div class="sim-modal-container" style="max-width: 500px; height: auto; max-height: 90vh;">
+      <div class="sim-modal-header">
+        <div class="sim-modal-title-wrap">
+          <span style="font-size: 1.4rem;">✉️</span>
+          <div>
+            <h2 class="sim-modal-title" id="change-email-title">Change email address</h2>
+            <span class="difficulty-badge diff-medium">VERIFICATION REQUIRED</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-sim" id="btn-close-email-modal" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <div style="padding: 24px;">
+        <p class="welcome-sub" style="margin-bottom: 16px; color: var(--color-white);">
+          To protect your operator profile, a cryptographic verification code will be dispatched to your new email address via secure SMTP before changes are confirmed.
+        </p>
+
+        <!-- Stage 1: Enter New Email & Request Code -->
+        <div id="email-change-stage-1">
+          <div class="cyber-input-group" style="margin-bottom: 16px;">
+            <label for="new-email-input" class="cyber-label">NEW EMAIL ADDRESS</label>
+            <div class="input-container">
+              <span class="field-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                  <polyline points="22,6 12,13 2,6"></polyline>
+                </svg>
+              </span>
+              <input type="email" id="new-email-input" class="cyber-input" placeholder="new.operator@domain.com" required>
+            </div>
+            <span class="field-error-msg" id="new-email-error"></span>
+          </div>
+
+          <button type="button" class="cyber-btn btn-purple-primary" id="btn-send-email-otp" style="width: 100%;">
+            <span id="btn-send-email-otp-text">Send verification code</span>
+          </button>
+        </div>
+
+        <!-- Stage 2: Enter 6-digit Code for New Email -->
+        <div id="email-change-stage-2" style="display: none; margin-top: 18px;">
+          <div class="cyber-input-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label class="cyber-label" style="margin-bottom: 0;">ENTER 6-DIGIT CODE SENT TO NEW EMAIL</label>
+              <span id="email-otp-timer-hint" class="field-hint" style="color: var(--neon-cyan); margin: 0;">VALID: 05:00</span>
+            </div>
+            <div class="otp-container email-otp-container" role="group" aria-label="6-digit email change verification code">
+              <input type="text" maxlength="1" class="otp-box email-otp-box" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+              <input type="text" maxlength="1" class="otp-box email-otp-box" inputmode="numeric" aria-label="Digit 2">
+              <input type="text" maxlength="1" class="otp-box email-otp-box" inputmode="numeric" aria-label="Digit 3">
+              <input type="text" maxlength="1" class="otp-box email-otp-box" inputmode="numeric" aria-label="Digit 4">
+              <input type="text" maxlength="1" class="otp-box email-otp-box" inputmode="numeric" aria-label="Digit 5">
+              <input type="text" maxlength="1" class="otp-box email-otp-box" inputmode="numeric" aria-label="Digit 6">
+            </div>
+            <span class="field-error-msg" id="email-otp-error"></span>
+          </div>
+
+          <div style="display: flex; gap: 12px; margin-top: 16px;">
+            <button type="button" class="cyber-btn" id="btn-cancel-email-modal" style="flex: 1;">Cancel</button>
+            <button type="button" class="cyber-btn primary-btn" id="btn-confirm-email-otp" style="flex: 2;">
+              <span>Verify & update email</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- DELETE ACCOUNT CONFIRMATION MODAL                                      -->
+  <!-- ====================================================================== -->
+  <div class="sim-modal-overlay" id="delete-account-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="sim-modal-container" style="max-width: 520px; height: auto; max-height: 90vh;">
+      
+      <div class="sim-modal-header" style="border-bottom-color: rgba(255, 46, 99, 0.3);">
+        <div class="sim-modal-title-wrap">
+          <span style="font-size: 1.5rem;">⚠️</span>
+          <div>
+            <h2 class="sim-modal-title" id="delete-modal-title" style="color: var(--cyber-red);">Delete operator account</h2>
+            <span class="difficulty-badge diff-hard" style="background: rgba(255, 46, 99, 0.2); color: var(--cyber-red); border-color: var(--cyber-red);">PERMANENT ACTION</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-sim" id="btn-close-delete-modal" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <div style="padding: 24px;">
+        <p class="welcome-sub" style="color: var(--color-white); margin-bottom: 12px;">
+          You are about to permanently delete the profile for: <strong id="delete-target-username" style="color: var(--neon-cyan);">[USER]</strong>.
+        </p>
+        <p class="welcome-sub" style="font-size: 0.78rem; margin-bottom: 18px; line-height: 1.6; color: var(--color-text-dim);">
+          This action will permanently purge your authentication credentials, completed lab scores, earned cybersecurity badges, avatar biometrics, and telemetry history.
+        </p>
+
+        <!-- Username Confirmation -->
+        <div class="cyber-input-group" style="margin-bottom: 14px;">
+          <label for="delete-confirm-input" class="cyber-label">
+            TYPE YOUR USERNAME <strong id="delete-expected-username" style="color: var(--cyber-red);"></strong> (OR 'DELETE') TO CONFIRM:
+          </label>
+          <div class="input-container">
+            <input type="text" id="delete-confirm-input" class="cyber-input" placeholder="Type username to confirm" autocomplete="off">
+          </div>
+          <span class="field-error-msg" id="delete-confirm-error"></span>
+        </div>
+
+        <!-- Password Confirmation -->
+        <div class="cyber-input-group" style="margin-bottom: 20px;">
+          <label for="delete-confirm-password" class="cyber-label">
+            CONFIRM YOUR PASSWORD:
+          </label>
+          <div class="input-container">
+            <input type="password" id="delete-confirm-password" class="cyber-input" placeholder="Enter your current password" autocomplete="current-password">
+          </div>
+          <span class="field-error-msg" id="delete-password-error"></span>
+        </div>
+
+        <div style="display: flex; gap: 14px; justify-content: flex-end; align-items: center;">
+          <button type="button" class="cyber-btn" id="btn-cancel-delete" style="width: auto; padding: 0 20px;">Cancel</button>
+          <button type="button" class="btn-danger-outline" id="btn-confirm-delete" disabled style="width: auto; padding: 0 22px; opacity: 0.4; cursor: not-allowed;">
+            <span>Delete my account permanently</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="dashboard.js"></script>
+</body>
+</html>

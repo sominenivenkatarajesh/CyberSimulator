@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Malware Simulator | Recover Access</title>
+  <meta name="description" content="Recover lost cybersecurity clearance and access key in the educational malware simulation lab.">
+
+  <!-- Google Fonts: Orbitron & Fira Code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="forgot-page">
+
+  <!-- Matrix Code Rain Canvas (Background) -->
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+
+  <!-- Cyber Grid and Scanline Overlays -->
+  <div class="cyber-grid-overlay" aria-hidden="true"></div>
+  <div class="scanlines-overlay" aria-hidden="true"></div>
+
+  <!-- Ambient Cyber Lighting -->
+  <div class="cyber-glow glow-cyan" aria-hidden="true"></div>
+  <div class="cyber-glow glow-green" aria-hidden="true"></div>
+
+  <main class="viewport-wrapper">
+    <!-- Main Glassmorphism Card -->
+    <div class="glass-card" id="glass-card">
+      <div class="card-content-grid">
+        
+        <!-- ======================================================== -->
+        <!-- LEFT HALF: LIVING THREAT NETWORK (LOCKED MODE)            -->
+        <!-- ======================================================== -->
+        <section class="threat-network-section" aria-label="Living Threat Network Simulation">
+          <div class="threat-network-wrapper">
+            <canvas id="threat-network-canvas" aria-label="3D Interactive Threat Network Globe"></canvas>
+            
+            <div class="threat-network-info">
+              <h2 class="threat-network-title">CYBER MALWARE SIMULATOR</h2>
+              <p class="threat-network-subtitle">Train. Detect. Contain.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- RIGHT HALF: 3-STEP RECOVERY FORM                          -->
+        <!-- ======================================================== -->
+        <section class="form-section form-panel-enter" aria-label="Access Recovery Portal">
+          
+          <!-- Recover Access Header with Typewriter & Blinking Cursor -->
+          <header class="cyber-header">
+            <h1 class="glitch-title" data-text="RECOVER ACCESS">
+              <span class="typewriter-text" id="typewriter-title" data-title="RECOVER ACCESS">RECOVER ACCESS</span>
+              <span class="typing-cursor" aria-hidden="true">_</span>
+            </h1>
+            <p class="cyber-subtitle">Clearance Access Key Reset Protocol</p>
+          </header>
+
+          <!-- 3-Dot Progress Stepper Indicator -->
+          <nav class="step-indicator" aria-label="Recovery Steps">
+            <div class="step-dot active" id="dot-1" aria-current="step">
+              <span>1</span>
+            </div>
+            <div class="step-line" id="line-1"></div>
+            <div class="step-dot" id="dot-2">
+              <span>2</span>
+            </div>
+            <div class="step-line" id="line-2"></div>
+            <div class="step-dot" id="dot-3">
+              <span>3</span>
+            </div>
+          </nav>
+
+          <!-- Notification / Alert Bar -->
+          <div id="system-alert" class="system-alert" role="alert" aria-live="polite">
+            <span class="alert-icon" id="alert-icon">!</span>
+            <span class="alert-msg" id="alert-msg"></span>
+          </div>
+
+          <!-- Recovery Form -->
+          <form id="forgot-form" novalidate autocomplete="off">
+            
+            <!-- ================= STEP 1: VERIFY EMAIL ================= -->
+            <div class="step-panel active" id="step-panel-1">
+              <div class="cyber-input-group" id="forgot-group-email">
+                <div class="input-container">
+                  <span class="field-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                      <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                  </span>
+                  <input 
+                    type="email" 
+                    id="forgot-email" 
+                    name="email" 
+                    class="cyber-input" 
+                    placeholder=" " 
+                    required 
+                    autocomplete="email"
+                    aria-describedby="forgot-email-error"
+                  >
+                  <label for="forgot-email" class="floating-label">COMMUNICATION RELAY (EMAIL)</label>
+                  <span class="corner-accent tl"></span>
+                  <span class="corner-accent tr"></span>
+                  <span class="corner-accent bl"></span>
+                  <span class="corner-accent br"></span>
+                </div>
+                <div class="input-error-msg" id="forgot-email-error"></div>
+              </div>
+
+              <button type="button" id="btn-send-otp" class="cyber-btn primary-btn" style="margin-top: 14px;">
+                <span class="btn-ripple-container"></span>
+                <span class="btn-text">SEND VERIFICATION CODE</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+
+              <div class="switch-mode-text">
+                Remember your credentials? 
+                <a href="index.html" class="glowing-link" id="link-back-login-1">Back to login</a>
+              </div>
+            </div>
+
+            <!-- ================= STEP 2: VERIFY 6-DIGIT OTP ================= -->
+            <div class="step-panel" id="step-panel-2">
+              <p class="cyber-subtitle" style="margin-bottom: 8px;">
+                Enter 6-digit security code sent to: <strong id="otp-target-display" style="color: var(--neon-cyan);">operator@relay</strong>
+              </p>
+
+              <!-- 6 Separate OTP Boxes with Auto-focus, Backspace and Paste Support -->
+              <div class="otp-container" role="group" aria-label="6-digit verification code">
+                <input type="text" maxlength="1" class="otp-box" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+                <input type="text" maxlength="1" class="otp-box" inputmode="numeric" aria-label="Digit 2">
+                <input type="text" maxlength="1" class="otp-box" inputmode="numeric" aria-label="Digit 3">
+                <input type="text" maxlength="1" class="otp-box" inputmode="numeric" aria-label="Digit 4">
+                <input type="text" maxlength="1" class="otp-box" inputmode="numeric" aria-label="Digit 5">
+                <input type="text" maxlength="1" class="otp-box" inputmode="numeric" aria-label="Digit 6">
+              </div>
+
+              <!-- 30-Second Resend Timer -->
+              <div class="resend-row">
+                <span id="resend-timer-text">Resend code in 30s</span>
+                <button type="button" id="btn-resend-code" class="btn-resend" disabled>Resend Code</button>
+              </div>
+
+              <button type="button" id="btn-verify-otp" class="cyber-btn primary-btn">
+                <span class="btn-ripple-container"></span>
+                <span class="btn-text">VERIFY CODE</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+
+              <div class="switch-mode-text">
+                <a href="index.html" class="glowing-link">Cancel & Return to Login</a>
+              </div>
+            </div>
+
+            <!-- ================= STEP 3: RESET PASSWORD ================= -->
+            <div class="step-panel" id="step-panel-3">
+              <!-- New Password -->
+              <div class="cyber-input-group" id="reset-group-new-password">
+                <div class="input-container">
+                  <span class="field-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                  </span>
+                  <input 
+                    type="password" 
+                    id="reset-new-password" 
+                    name="newPassword" 
+                    class="cyber-input password-field" 
+                    placeholder=" " 
+                    required 
+                    autocomplete="new-password"
+                    aria-describedby="reset-new-password-error"
+                  >
+                  <label for="reset-new-password" class="floating-label">NEW ENCRYPTION KEY (MIN 8 CHARS)</label>
+                  
+                  <button type="button" class="eye-toggle-btn" id="reset-eye-1" aria-label="Toggle password visibility" title="Show/Hide Password">
+                    <svg class="eye-open-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <svg class="eye-closed-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                      <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                  </button>
+
+                  <span class="corner-accent tl"></span>
+                  <span class="corner-accent tr"></span>
+                  <span class="corner-accent bl"></span>
+                  <span class="corner-accent br"></span>
+                </div>
+
+                <!-- Password Strength Meter -->
+                <div class="strength-meter-container" aria-live="polite">
+                  <div class="strength-bars">
+                    <div class="meter-segment" id="seg-reset-1"></div>
+                    <div class="meter-segment" id="seg-reset-2"></div>
+                    <div class="meter-segment" id="seg-reset-3"></div>
+                    <div class="meter-segment" id="seg-reset-4"></div>
+                  </div>
+                  <span class="strength-label" id="strength-reset-label">STRENGTH: WAITING</span>
+                </div>
+
+                <div class="input-error-msg" id="reset-new-password-error"></div>
+              </div>
+
+              <!-- Confirm Password -->
+              <div class="cyber-input-group" id="reset-group-confirm-password">
+                <div class="input-container">
+                  <span class="field-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                  </span>
+                  <input 
+                    type="password" 
+                    id="reset-confirm-password" 
+                    name="confirmPassword" 
+                    class="cyber-input password-field" 
+                    placeholder=" " 
+                    required 
+                    autocomplete="new-password"
+                    aria-describedby="reset-confirm-password-error"
+                  >
+                  <label for="reset-confirm-password" class="floating-label">CONFIRM NEW ENCRYPTION KEY</label>
+                  
+                  <button type="button" class="eye-toggle-btn" id="reset-eye-2" aria-label="Toggle confirm password visibility" title="Show/Hide Password">
+                    <svg class="eye-open-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <svg class="eye-closed-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                      <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                  </button>
+
+                  <span class="corner-accent tl"></span>
+                  <span class="corner-accent tr"></span>
+                  <span class="corner-accent bl"></span>
+                  <span class="corner-accent br"></span>
+                </div>
+                <div class="input-error-msg" id="reset-confirm-password-error"></div>
+              </div>
+
+              <button type="button" id="btn-update-key" class="cyber-btn primary-btn" style="margin-top: 14px;">
+                <span class="btn-ripple-container"></span>
+                <span class="btn-text">UPDATE ACCESS KEY</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+
+          </form>
+
+          <!-- Card Footer Note -->
+          <footer class="cyber-footer">
+            <span class="shield-icon" aria-hidden="true">🛡️</span>
+            <span>Simulation environment. No real systems affected.</span>
+          </footer>
+
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Scripts -->
+  <script src="sphere.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+

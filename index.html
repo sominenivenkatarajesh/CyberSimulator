@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Malware Simulator | System Access</title>
+  <meta name="description" content="Safe educational cybersecurity training platform and malware simulation lab authentication portal.">
+
+  <!-- Google Fonts: Orbitron & Fira Code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Matrix Code Rain Canvas (Background) -->
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+
+  <!-- Cyber Grid and Scanline Overlays -->
+  <div class="cyber-grid-overlay" aria-hidden="true"></div>
+  <div class="scanlines-overlay" aria-hidden="true"></div>
+
+  <!-- Ambient Cyber Lighting -->
+  <div class="cyber-glow glow-cyan" aria-hidden="true"></div>
+  <div class="cyber-glow glow-green" aria-hidden="true"></div>
+
+  <main class="viewport-wrapper">
+    <!-- Main Glassmorphism Card -->
+    <div class="glass-card" id="glass-card">
+      <div class="card-content-grid">
+        
+        <!-- ======================================================== -->
+        <!-- LEFT HALF: LIVING THREAT NETWORK (INTERACTIVE 3D CANVAS)  -->
+        <!-- ======================================================== -->
+        <section class="threat-network-section" aria-label="Living Threat Network Simulation">
+          <div class="threat-network-wrapper">
+            <canvas id="threat-network-canvas" aria-label="3D Interactive Threat Network Globe"></canvas>
+            
+            <div class="threat-network-info">
+              <h2 class="threat-network-title">CYBER MALWARE SIMULATOR</h2>
+              <p class="threat-network-subtitle">Train. Detect. Contain.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- RIGHT HALF: LOGIN AUTHENTICATION SYSTEM FORM              -->
+        <!-- ======================================================== -->
+        <section class="form-section form-panel-enter" aria-label="Authentication Form">
+          
+          <!-- System Access Header with Typewriter & Blinking Cursor -->
+          <header class="cyber-header">
+            <h1 class="glitch-title" data-text="SYSTEM ACCESS">
+              <span class="typewriter-text" id="typewriter-title"></span>
+              <span class="typing-cursor" aria-hidden="true">_</span>
+            </h1>
+            <p class="cyber-subtitle">Authenticate to enter the Malware Simulation Lab</p>
+          </header>
+
+          <!-- Notification / Alert Bar -->
+          <div id="system-alert" class="system-alert" role="alert" aria-live="polite">
+            <span class="alert-icon" id="alert-icon">!</span>
+            <span class="alert-msg" id="alert-msg"></span>
+          </div>
+
+          <!-- LOGIN FORM -->
+          <form id="login-form" novalidate autocomplete="off">
+            
+            <!-- Agent ID / Username -->
+            <div class="cyber-input-group" id="login-group-username">
+              <div class="input-container">
+                <span class="field-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                </span>
+                <input 
+                  type="text" 
+                  id="login-username" 
+                  name="username" 
+                  class="cyber-input" 
+                  placeholder=" " 
+                  required 
+                  autocomplete="username"
+                  aria-describedby="login-username-error"
+                >
+                <label for="login-username" class="floating-label">AGENT ID / USERNAME</label>
+                <span class="corner-accent tl"></span>
+                <span class="corner-accent tr"></span>
+                <span class="corner-accent bl"></span>
+                <span class="corner-accent br"></span>
+              </div>
+              <div class="input-error-msg" id="login-username-error"></div>
+            </div>
+
+            <!-- Password -->
+            <div class="cyber-input-group" id="login-group-password">
+              <div class="input-container">
+                <span class="field-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </span>
+                <input 
+                  type="password" 
+                  id="login-password" 
+                  name="password" 
+                  class="cyber-input password-field" 
+                  placeholder=" " 
+                  required 
+                  autocomplete="current-password"
+                  aria-describedby="login-password-error"
+                >
+                <label for="login-password" class="floating-label">ACCESS KEY / PASSWORD</label>
+                
+                <!-- Show / Hide Eye Toggle -->
+                <button type="button" class="eye-toggle-btn" id="login-eye-toggle" aria-label="Toggle password visibility" title="Show/Hide Password">
+                  <svg class="eye-open-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="eye-closed-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+
+                <span class="corner-accent tl"></span>
+                <span class="corner-accent tr"></span>
+                <span class="corner-accent bl"></span>
+                <span class="corner-accent br"></span>
+              </div>
+              <div class="input-error-msg" id="login-password-error"></div>
+            </div>
+
+            <!-- Form Auxiliary Row: Demo Credentials Hint & Forgot Link -->
+            <div class="form-aux-row">
+              <span class="demo-credential-hint">Demo: <code>admin</code> / <code>cyber123</code></span>
+              <a href="forgot.html" id="link-forgot-key" class="cyber-link">Forgot access key?</a>
+            </div>
+
+            <!-- Primary Submit Button -->
+            <button type="submit" id="btn-login-submit" class="cyber-btn primary-btn">
+              <span class="btn-ripple-container"></span>
+              <span class="btn-text">INITIATE LOGIN</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <!-- Navigation to Register Page -->
+            <div class="switch-mode-text">
+              New here? 
+              <a href="register.html" class="glowing-link" id="link-create-account">Create a new account</a>
+            </div>
+
+          </form>
+
+          <!-- Mock Simulation Loader (On Success before redirect) -->
+          <div id="simulation-loading-view" class="sim-loader-card" aria-hidden="true">
+            <div class="sim-badge">ACCESS GRANTED // CLEARANCE L5</div>
+            <h2 class="sim-title">INITIALIZING SIMULATION ENVIRONMENT</h2>
+            <p class="sim-status-log" id="sim-log-text">Bypassing hypervisor sandbox...</p>
+
+            <div class="sim-progress-track">
+              <div class="sim-progress-bar" id="sim-progress-bar"></div>
+            </div>
+
+            <div class="sim-terminal-output" id="sim-terminal-output">
+              <p>> Clearance verified. Security token issued.</p>
+              <p>> Decrypting malware behavior telemetry suite...</p>
+              <p>> Transferring operator to command console...</p>
+            </div>
+          </div>
+
+          <!-- Card Footer Note -->
+          <footer class="cyber-footer">
+            <span class="shield-icon" aria-hidden="true">🛡️</span>
+            <span>Simulation environment. No real systems affected.</span>
+          </footer>
+
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Scripts -->
+  <script src="sphere.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
