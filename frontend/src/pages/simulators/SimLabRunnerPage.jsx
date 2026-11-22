@@ -4,6 +4,7 @@ import { LAB_REGISTRY } from '../../simulators/labRegistry';
 import LabBriefing from '../../simulators/shared/LabBriefing';
 import LabProvisioning from '../../simulators/shared/LabProvisioning';
 import PlaceholderLab from '../../simulators/placeholder/PlaceholderLab';
+import TrojanLab from '../../simulators/trojan/TrojanLab';
 import LabDebrief from '../../simulators/shared/LabDebrief';
 
 export default function SimLabRunnerPage({ initialStage = 'briefing' }) {
@@ -92,6 +93,15 @@ export default function SimLabRunnerPage({ initialStage = 'briefing' }) {
   }
 
   if (stage === 'lab') {
+    if (lab.id === 'trojan') {
+      return (
+        <TrojanLab
+          lab={lab}
+          sessionInfo={sessionInfo}
+          onFinish={handleLabFinish}
+        />
+      );
+    }
     return (
       <PlaceholderLab
         lab={lab}
