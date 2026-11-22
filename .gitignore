@@ -1,27 +1,31 @@
-# Environment & Secrets (NEVER COMMIT)
+# Environment & Secrets (NEVER COMMIT CREDENTIALS)
 .env
 *.env
 .env.*
 !.env.example
 *.env.example
 backend/.env
-server/.env
+legacy/server/.env
 
 # Dependencies & Environments
 node_modules/
 */node_modules/
 .venv/
 */.venv/
+backend/.venv/
 
 # Build artifacts & temp
 dist/
+frontend/dist/
 build/
 __pycache__/
 */__pycache__/
+*/*/__pycache__/
 *.pyc
 
-# Browser test profiles, screenshots, logs
+# Browser test profiles & logs
 .chrome-*
 */.chrome-*
-screenshots/
+legacy/temp/
 *.log
+logs/

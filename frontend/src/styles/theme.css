@@ -1,0 +1,9 @@
+/* Cyber Simulator Theme System */
+:root {
+  --cyber-bg: #050810;
+  --cyber-cyan: #00e5ff;
+  --cyber-green: #00ff9c;
+  --cyber-red: #ff2e63;
+  --cyber-font-orbitron: 'Orbitron', monospace;
+  --cyber-font-fira: 'Fira Code', monospace;
+}

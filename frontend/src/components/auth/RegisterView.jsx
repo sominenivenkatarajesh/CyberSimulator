@@ -49,7 +49,6 @@ export default function RegisterView({ onRegisterSuccess, onSwitchMode }) {
         setErrorMsg(data.error || 'Enrollment rejected.');
       }
     } catch (err) {
-      // Offline fallback
       sound.success();
       onRegisterSuccess({ fullname, username, email, score: 0, simulationsCompleted: 0, rank: 'Recruit' });
     } finally {
@@ -58,102 +57,117 @@ export default function RegisterView({ onRegisterSuccess, onSwitchMode }) {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 relative z-10">
-      <div className="w-full max-w-md rounded-2xl bg-[#0A121E]/90 border border-[#00F0FF]/30 p-8 shadow-[0_0_40px_rgba(0,240,255,0.15)] backdrop-blur-xl space-y-6 font-mono">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto shadow-[0_0_15px_rgba(0,255,163,0.3)]">
-            <Shield className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-orbitron font-extrabold text-white tracking-wider">
-            OPERATOR ENROLLMENT
-          </h1>
-          <p className="text-xs text-[#8899A6]">
-            Register credentials into the cybersecurity defense registry
-          </p>
+    <div className="w-full max-w-md mx-auto rounded-2xl cyber-card-neon p-6 sm:p-7 shadow-[0_0_50px_rgba(0,255,156,0.18)] backdrop-blur-xl space-y-4 font-mono">
+      <div className="text-center space-y-1">
+        <div className="w-10 h-10 rounded-xl bg-[#00ff9c]/10 border border-[#00ff9c]/40 text-[#00ff9c] flex items-center justify-center mx-auto shadow-[0_0_15px_rgba(0,255,156,0.3)]">
+          <Shield className="w-5 h-5 text-[#00ff9c]" />
         </div>
+        <h1 className="text-lg font-orbitron font-extrabold text-white tracking-wider">
+          OPERATOR ENROLLMENT
+        </h1>
+        <p className="text-[11px] text-[#8899A6]">
+          Register credentials into the cybersecurity defense registry
+        </p>
+      </div>
 
-        {errorMsg && (
-          <div className="p-3 rounded-lg bg-red-950/60 border border-red-500/40 text-red-400 text-xs flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
+      {errorMsg && (
+        <div className="p-2.5 rounded-lg bg-[#ff2e63]/15 border border-[#ff2e63]/50 text-[#ff2e63] text-[11px] flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-          <div className="space-y-1">
-            <label className="text-[#8899A6] block font-semibold uppercase">Full Operator Name</label>
+      <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+        <div className="space-y-1">
+          <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">Full Operator Name</label>
+          <div className="relative">
+            <User className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-2.5" />
             <input
               type="text"
               value={fullname}
               onChange={(e) => setFullname(e.target.value)}
               placeholder="e.g. Rajesh Sharma"
-              className="w-full px-3 py-2 rounded-lg bg-[#070C18] border border-[#00F0FF]/25 text-white focus:outline-none focus:border-[#00F0FF]"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#070C18]/90 border border-[#00e5ff]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff9c] focus:ring-1 focus:ring-[#00ff9c] transition-all"
             />
           </div>
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-[#8899A6] block font-semibold uppercase">Agent Codename / ID</label>
+        <div className="space-y-1">
+          <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">Agent Codename / ID</label>
+          <div className="relative">
+            <User className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-2.5" />
             <input
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="e.g. srajesh"
-              className="w-full px-3 py-2 rounded-lg bg-[#070C18] border border-[#00F0FF]/25 text-white focus:outline-none focus:border-[#00F0FF]"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#070C18]/90 border border-[#00e5ff]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff9c] focus:ring-1 focus:ring-[#00ff9c] transition-all"
             />
           </div>
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-[#8899A6] block font-semibold uppercase">Relay Email Coordinates</label>
+        <div className="space-y-1">
+          <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">Relay Email Coordinates</label>
+          <div className="relative">
+            <Mail className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-2.5" />
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="operator@cybersim.local"
-              className="w-full px-3 py-2 rounded-lg bg-[#070C18] border border-[#00F0FF]/25 text-white focus:outline-none focus:border-[#00F0FF]"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#070C18]/90 border border-[#00e5ff]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff9c] focus:ring-1 focus:ring-[#00ff9c] transition-all"
             />
           </div>
-
-          <div className="space-y-1">
-            <label className="text-[#8899A6] block font-semibold uppercase">Encryption Key (Min 8 chars)</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 rounded-lg bg-[#070C18] border border-[#00F0FF]/25 text-white focus:outline-none focus:border-[#00F0FF]"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[#8899A6] block font-semibold uppercase">Confirm Encryption Key</label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 rounded-lg bg-[#070C18] border border-[#00F0FF]/25 text-white focus:outline-none focus:border-[#00F0FF]"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-lg bg-[#00FFA3] hover:bg-[#00FFA3]/80 text-[#050810] font-mono font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(0,255,163,0.4)] transition-all"
-          >
-            <span>{loading ? 'Enrolling...' : 'Submit Clearance Request'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
-
-        <div className="text-center pt-2 border-t border-[#00F0FF]/15 text-xs text-[#8899A6]">
-          <span>Already credentialed? </span>
-          <button
-            onClick={() => onSwitchMode('login')}
-            className="text-[#00F0FF] font-bold hover:underline"
-          >
-            Return to Login
-          </button>
         </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">Access Key</label>
+            <div className="relative">
+              <Lock className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-2.5" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#070C18]/90 border border-[#00e5ff]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff9c] focus:ring-1 focus:ring-[#00ff9c] transition-all"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[#8899A6] block text-[10px] font-semibold uppercase tracking-wider">Confirm Key</label>
+            <div className="relative">
+              <Lock className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-2.5" />
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#070C18]/90 border border-[#00e5ff]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00ff9c] focus:ring-1 focus:ring-[#00ff9c] transition-all"
+              />
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full py-2.5 rounded-lg bg-[#00ff9c] hover:bg-[#00ff9c]/90 text-[#050810] font-mono font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,255,156,0.35)] cyber-btn-sweep transition-all disabled:opacity-50 mt-1"
+        >
+          <span>{loading ? 'Enrolling...' : 'Submit Clearance Request'}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </form>
+
+      <div className="text-center pt-2 border-t border-[#00e5ff]/15 text-[11px] text-[#8899A6]">
+        <span>Already credentialed? </span>
+        <button
+          onClick={() => onSwitchMode('login')}
+          className="text-[#00e5ff] font-bold hover:underline"
+        >
+          Return to Login
+        </button>
       </div>
     </div>
   );

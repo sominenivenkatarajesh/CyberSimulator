@@ -3,7 +3,17 @@ from pathlib import Path
 from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
 from app.config import FRONTEND_ORIGIN
-from app.extensions import init_mongo, limiter
+from app.extensions import limiter
+from database.connection import init_db, get_db
+from database.indexes import ensure_indexes
+from database.seed.courses import seed_courses
+from database.seed.demo_leaderboard import seed_leaderboard
+from app.routes.auth import auth_bp
+from app.routes.profile import profile_bp
+from app.routes.courses import courses_bp
+from app.routes.chapters import chapters_bp
+from app.routes.sessions import sessions_bp
+from app.routes.leaderboard import leaderboard_bp
 from app.routes.health import health_bp
 
 def create_app():
@@ -11,17 +21,33 @@ def create_app():
     app = Flask(__name__)
 
     # 1. CORS Configuration limited strictly to frontend origin
-    origins = [FRONTEND_ORIGIN, 'http://localhost:5173', 'http://127.0.0.1:5173']
+    origins = [
+        FRONTEND_ORIGIN,
+        'http://localhost:5173', 'http://127.0.0.1:5173',
+        'http://localhost:5000', 'http://127.0.0.1:5000',
+        'http://localhost:3000', 'http://127.0.0.1:3000'
+    ]
     CORS(app, origins=origins, supports_credentials=True)
 
-    # 2. Database Connection (Prints only "MongoDB connected")
-    init_mongo()
+    # 2. Database Connection
+    db = init_db()
+    if db is not None:
+        ensure_indexes(db)
+        seed_courses()
+        seed_leaderboard()
 
     # 3. Rate Limiter
     limiter.init_app(app)
 
     # 4. API Blueprints
     app.register_blueprint(health_bp)
+    app.register_blueprint(auth_bp, url_prefix='/api/auth')
+    app.register_blueprint(profile_bp, url_prefix='/api/profile')
+    app.register_blueprint(courses_bp, url_prefix='/api/courses')
+    app.register_blueprint(chapters_bp, url_prefix='/api/chapters')
+    app.register_blueprint(sessions_bp, url_prefix='/api/sessions')
+    app.register_blueprint(leaderboard_bp, url_prefix='/api/leaderboard')
+    app.register_blueprint(leaderboard_bp, url_prefix='/api', name='api_me')
 
     # 5. Serve Vite Assets
     if dist_folder.exists():
@@ -59,7 +85,7 @@ def create_app():
         return jsonify({'success': False, 'error': 'Rate Limit Exceeded', 'message': 'Too many requests. Please slow down.'}), 429
 
     @app.errorhandler(500)
-    def internal_server_error(e):
-        return jsonify({'success': False, 'error': 'Internal Server Error', 'message': 'A critical error occurred.'}), 500
+    def internal_error(e):
+        return jsonify({'success': False, 'error': 'Internal Server Error', 'message': 'An unexpected error occurred.'}), 500
 
     return app

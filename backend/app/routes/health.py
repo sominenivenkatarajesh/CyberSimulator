@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify
-from app.extensions import is_db_connected
+from database.connection import is_connected
 
 health_bp = Blueprint('health', __name__)
 
@@ -7,8 +7,7 @@ health_bp = Blueprint('health', __name__)
 def health():
     return jsonify({
         'status': 'success',
-        'service': 'Cyber Malware Simulator',
-        'database': 'connected' if is_db_connected() else 'fallback_memory',
-        'rateLimiting': 'active',
-        'security': 'sandbox_protected'
-    }), 200
+        'service': 'Cyber Malware Simulator Flask Backend',
+        'database': 'mongodb_atlas' if is_connected() else 'resilient_offline_mode',
+        'framework': 'Flask 3.1.x + PyMongo'
+    })
