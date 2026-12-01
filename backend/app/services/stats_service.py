@@ -144,67 +144,22 @@ def calculate_user_stats(user, req_tz=None):
     chapters_completed = len(completed_chapters_set)
     lessons_completed = chapters_completed # each chapter represents a completed guided lesson
 
-    # 4. Activity Dates and Streak Computation (using user timezone)
+    # 4. Login-Based Streak (authoritative values stored on user record, updated on login)
+    tz_obj, tz_name = get_user_timezone(user, req_tz)
     now_local = datetime.datetime.now(tz_obj)
     today_local = now_local.date()
-    yesterday_local = today_local - datetime.timedelta(days=1)
 
-    activity_dates = set()
+    streak_days = int(user.get('streakDays', 0) or 0)
+    longest_streak = int(user.get('longestStreak', 0) or 0)
+    last_login_date = user.get('lastLoginDate')
+    today_completed = (last_login_date == today_local.isoformat())
 
-    for s in completed_sessions:
-        ts = parse_iso_utc(s.get('endedAt') or s.get('startedAt'))
-        if ts:
-            local_day = ts.astimezone(tz_obj).date()
-            activity_dates.add(local_day)
-
-    for p in progress_records:
-        ts = parse_iso_utc(p.get('lastUpdated'))
-        if ts:
-            local_day = ts.astimezone(tz_obj).date()
-            activity_dates.add(local_day)
-
-    today_completed = today_local in activity_dates
-
-    # Consecutive Streak Logic
-    streak_days = 0
-    if today_completed:
-        streak_days = 1
-        curr = yesterday_local
-        while curr in activity_dates:
-            streak_days += 1
-            curr -= datetime.timedelta(days=1)
-    elif yesterday_local in activity_dates:
-        # Yesterday was completed; today is pending, so streak is active!
-        streak_days = 1
-        curr = yesterday_local - datetime.timedelta(days=1)
-        while curr in activity_dates:
-            streak_days += 1
-            curr -= datetime.timedelta(days=1)
-    else:
-        # Full missed day or brand new account
-        streak_days = 0
-
-    # Longest Streak (Max contiguous run of calendar days)
-    longest_streak = 0
-    if activity_dates:
-        sorted_dates = sorted(list(activity_dates))
-        current_run = 1
-        longest_streak = 1
-        for i in range(1, len(sorted_dates)):
-            if sorted_dates[i] == sorted_dates[i - 1] + datetime.timedelta(days=1):
-                current_run += 1
-            else:
-                current_run = 1
-            if current_run > longest_streak:
-                longest_streak = current_run
-
-    # Streak status message
     if streak_days == 0:
-        streak_message = "Complete a simulation today to start your streak"
-    elif not today_completed:
-        streak_message = "Complete an activity today to keep it going"
+        streak_message = "Log in daily to build your streak"
+    elif today_completed:
+        streak_message = f"Logged in today! Best: {longest_streak}d"
     else:
-        streak_message = "Streak active for today!"
+        streak_message = f"Streak active! Best: {longest_streak}d"
 
     # 5. 14-Day Activity Telemetry (for the chart)
     # Generate array of 14 days: from (today - 13) up to today
@@ -326,5 +281,62 @@ def calculate_user_stats(user, req_tz=None):
         'total14DayActivity': total_14d_activity,
         'joinedAt': joined_at,
         'lastActiveAt': last_active_at,
-        'timezone': tz_name
+        'timezone': tz_name,
+        'lastLoginDate': last_login_date
     }
+
+
+def update_login_streak(user):
+    """
+    Login-based streak update:
+    - lastLoginDate is None -> streakDays = 1
+    - lastLoginDate == today -> unchanged
+    - lastLoginDate == yesterday -> streakDays += 1
+    - lastLoginDate < yesterday -> streakDays = 1 (reset and restart today)
+    Updates longestStreak = max(longestStreak, streakDays).
+    """
+    tz_obj, _ = get_user_timezone(user)
+    today = datetime.datetime.now(tz_obj).date()
+    yesterday = today - datetime.timedelta(days=1)
+    today_str = today.isoformat()
+    yesterday_str = yesterday.isoformat()
+
+    last_login_date = user.get('lastLoginDate')
+    streak_days = int(user.get('streakDays', 0) or 0)
+    longest_streak = int(user.get('longestStreak', 0) or 0)
+
+    if not last_login_date:
+        streak_days = 1
+    elif last_login_date == today_str:
+        if streak_days < 1:
+            streak_days = 1
+    elif last_login_date == yesterday_str:
+        streak_days += 1
+    else:
+        streak_days = 1
+
+    longest_streak = max(longest_streak, streak_days)
+    now_iso = datetime.datetime.utcnow().isoformat()
+    updates = {
+        'streakDays': streak_days,
+        'longestStreak': longest_streak,
+        'lastLoginDate': today_str,
+        'lastActiveAt': now_iso,
+        'updatedAt': now_iso
+    }
+
+    username = user.get('username')
+    db = get_db()
+    if db is not None and username:
+        try:
+            db.users.update_one({'username': username}, {'$set': updates})
+        except Exception as e:
+            print("[STREAK] DB update notice:", e)
+
+    store = get_in_memory_store()
+    for u in store.get('users', []):
+        if u.get('username', '').lower() == (username or '').lower():
+            u.update(updates)
+
+    user.update(updates)
+    return updates

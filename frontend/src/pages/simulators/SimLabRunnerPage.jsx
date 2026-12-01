@@ -6,6 +6,7 @@ import LabProvisioning from '../../simulators/shared/LabProvisioning';
 import PlaceholderLab from '../../simulators/placeholder/PlaceholderLab';
 import TrojanLab from '../../simulators/trojan/TrojanLab';
 import LabDebrief from '../../simulators/shared/LabDebrief';
+import RatingSection from '../../components/shared/RatingSection';
 
 export default function SimLabRunnerPage({ initialStage = 'briefing' }) {
   const { id } = useParams();
@@ -113,26 +114,36 @@ export default function SimLabRunnerPage({ initialStage = 'briefing' }) {
 
   if (stage === 'debrief') {
     return (
-      <LabDebrief
-        lab={lab}
-        result={debriefData.result}
-        score={debriefData.score}
-        timeTaken={debriefData.timeTaken}
-        accuracy={debriefData.accuracy}
-        events={debriefData.events}
-        onPlayAgain={() => setStage('briefing')}
-        onNextLab={handleNextLab}
-        onBackToCatalog={() => navigate('/simulators')}
-      />
+      <div className="min-h-screen bg-[#050810] space-y-6 pb-10">
+        <LabDebrief
+          lab={lab}
+          result={debriefData.result}
+          score={debriefData.score}
+          timeTaken={debriefData.timeTaken}
+          accuracy={debriefData.accuracy}
+          events={debriefData.events}
+          onPlayAgain={() => setStage('briefing')}
+          onNextLab={handleNextLab}
+          onBackToCatalog={() => navigate('/simulators')}
+        />
+        <div className="max-w-4xl mx-auto px-6">
+          <RatingSection targetType="simulator" targetId={lab.id} title="Simulator Ratings & Reviews" />
+        </div>
+      </div>
     );
   }
 
   // Default: Briefing
   return (
-    <LabBriefing
-      lab={lab}
-      onStartLab={handleStartLab}
-      onBack={() => navigate('/simulators')}
-    />
+    <div className="min-h-screen bg-[#050810] space-y-6 pb-10">
+      <LabBriefing
+        lab={lab}
+        onStartLab={handleStartLab}
+        onBack={() => navigate('/simulators')}
+      />
+      <div className="max-w-4xl mx-auto px-6">
+        <RatingSection targetType="simulator" targetId={lab.id} title="Simulator Ratings & Reviews" />
+      </div>
+    </div>
   );
 }

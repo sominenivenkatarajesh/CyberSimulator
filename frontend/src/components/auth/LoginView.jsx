@@ -66,26 +66,10 @@ export default function LoginView({
       if (res.ok && data.success) {
         handleSuccess(data.user, data.token);
       } else {
-        // Fallback demo accounts for local resilience
-        const lowUser = username.trim().toLowerCase();
-        if (lowUser === 'admin' && password === 'cyber123') {
-          handleSuccess({ username: 'admin', fullname: 'System Administrator', email: 'admin@cybersim.local', rank: 'Principal Security Architect' });
-        } else if (lowUser === 'rajesh' || lowUser === 'srajesh') {
-          handleSuccess({ username: 'srajesh', fullname: 'rajesh', email: 'rajesh@cybersim.local', rank: 'Senior Analyst' });
-        } else {
-          triggerErrorShake(data.error || 'Access denied: Invalid credentials.');
-        }
+        triggerErrorShake(data.error || 'Access denied: Invalid credentials.');
       }
     } catch (netErr) {
-      // Offline demo fallback
-      const lowUser = username.trim().toLowerCase();
-      if (lowUser === 'admin' && password === 'cyber123') {
-        handleSuccess({ username: 'admin', fullname: 'System Administrator', email: 'admin@cybersim.local', rank: 'Principal Security Architect' });
-      } else if (lowUser === 'rajesh' || lowUser === 'srajesh') {
-        handleSuccess({ username: 'srajesh', fullname: 'rajesh', email: 'rajesh@cybersim.local', rank: 'Senior Analyst' });
-      } else {
-        triggerErrorShake('Authentication server offline. Use admin / cyber123 for local demo.');
-      }
+      triggerErrorShake('Authentication server offline. Please try again later.');
     } finally {
       setLoading(false);
     }
@@ -148,7 +132,7 @@ export default function LoginView({
               type="text"
               value={username}
               onChange={handleInputChange(setUsername)}
-              placeholder="e.g. srajesh or admin"
+              placeholder="Enter username or email"
               className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#070C18]/90 border border-[#00e5ff]/25 text-white placeholder:text-[#8899A6]/40 focus:outline-none focus:border-[#00e5ff] focus:ring-1 focus:ring-[#00e5ff] focus:shadow-[0_0_15px_rgba(0,229,255,0.25)] transition-all"
             />
           </div>

@@ -1,3 +1,4 @@
+import datetime
 import json
 from pathlib import Path
 from flask import Blueprint, request, jsonify
@@ -36,6 +37,10 @@ def evaluate_step2(chapter_id):
     exercises = chapter.get('exercises', [])
     correct_count = 0
     feedback = []
+    current_user = get_current_user_from_req()
+    uname = current_user.get('username') if current_user else None
+    now_iso = datetime.datetime.utcnow().isoformat()
+    submissions_to_save = []
 
     for ex in exercises:
         ex_id = ex.get('id')
@@ -49,6 +54,24 @@ def evaluate_step2(chapter_id):
             'correctOption': ex.get('correctOption'),
             'explanation': ex.get('explanation')
         })
+        submissions_to_save.append({
+            'chapterId': chapter_id,
+            'questionId': ex_id,
+            'questionText': ex.get('question') or ex.get('prompt') or str(ex_id),
+            'isCorrect': bool(is_correct),
+            'username': uname,
+            'createdAt': now_iso,
+        })
+
+    if submissions_to_save:
+        db = get_db()
+        if db is not None:
+            try:
+                db.exercise_submissions.insert_many(submissions_to_save)
+            except Exception:
+                pass
+        else:
+            get_in_memory_store().setdefault('exercise_submissions', []).extend(submissions_to_save)
 
     passed = (correct_count == len(exercises)) if exercises else True
     return jsonify({

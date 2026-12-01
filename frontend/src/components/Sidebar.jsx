@@ -2,27 +2,29 @@ import React from 'react';
 import { 
   LayoutDashboard, 
   Terminal, 
-  Globe, 
   HelpCircle, 
   GraduationCap, 
   BarChart3, 
   Settings, 
   User, 
   LogOut,
-  ShieldAlert
+  ShieldAlert,
+  ShieldCheck
 } from 'lucide-react';
 import { sound } from '../utils/sound';
 
-export default function Sidebar({ currentView, onNavigate, onLogout }) {
+export default function Sidebar({ currentView, onNavigate, onLogout, user }) {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'simulations', label: 'Simulations', icon: Terminal, badge: '6 LABS', badgeColor: 'text-[#00F0FF] bg-[#00F0FF]/10 border-[#00F0FF]/30' },
-    { id: 'threat-map', label: 'Threat Map', icon: Globe },
     { id: 'detection-lab', label: 'Detection Lab', icon: HelpCircle, badge: 'QUIZ', badgeColor: 'text-amber-400 bg-amber-400/10 border-amber-400/30' },
     { id: 'courses', label: 'Learning Path', icon: GraduationCap },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'profile', label: 'Profile', icon: User, badge: 'ID', badgeColor: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30' },
+    ...(user?.role === 'admin'
+      ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck, badge: 'ADMIN', badgeColor: 'text-purple-400 bg-purple-400/10 border-purple-400/30' }]
+      : []),
   ];
 
   return (

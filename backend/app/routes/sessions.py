@@ -13,6 +13,8 @@ def start_session():
     attack_type = data.get('attackType') or data.get('labId') or 'trojan'
     difficulty = data.get('difficulty') or 'medium'
     seed = data.get('seed') or random.randint(100000, 999999)
+    mode = data.get('mode') or 'defense'
+    linked_range_id = data.get('linkedRangeInstanceId')
     
     user = get_current_user_from_req()
     username = user.get('username') if user else 'anonymous_trainee'
@@ -24,6 +26,8 @@ def start_session():
         'userId': user_id,
         'username': username,
         'attackType': attack_type,
+        'mode': mode,
+        'linkedRangeInstanceId': linked_range_id,
         'difficulty': difficulty,
         'seed': seed,
         'status': 'in-progress',

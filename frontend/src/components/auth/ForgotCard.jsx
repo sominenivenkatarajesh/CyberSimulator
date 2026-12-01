@@ -6,15 +6,37 @@ import { sound } from '../../utils/sound';
 export default function ForgotCard({ onSwitchMode, mousePos = { x: 0, y: 0 } }) {
   const [email, setEmail] = useState('');
   const [dispatched, setDispatched] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const tiltX = -mousePos.y * 5;
   const tiltY = mousePos.x * 5;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email) return;
-    sound.success();
-    setDispatched(true);
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/auth/forgot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        sound.success();
+        setDispatched(true);
+      } else {
+        sound.alert();
+        setErrorMsg(data.error || 'Unable to send recovery code.');
+      }
+    } catch {
+      sound.alert();
+      setErrorMsg('Authentication server unreachable.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

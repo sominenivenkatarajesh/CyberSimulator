@@ -1,14 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { GraduationCap, Clock, Award, ChevronRight, Filter } from 'lucide-react';
+import { GraduationCap, Clock, Award, ChevronRight, Filter, Heart } from 'lucide-react';
 import { sound } from '../../utils/sound';
 
 export default function CoursesView({ onSelectCourse }) {
   const [courses, setCourses] = useState([]);
   const [filter, setFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [ratingMap, setRatingMap] = useState({});
 
   useEffect(() => {
-    fetch('/api/courses')
+    const token = sessionStorage.getItem('cyber_token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    fetch('/api/courses', { headers, credentials: 'include' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.courses) {
@@ -17,11 +24,55 @@ export default function CoursesView({ onSelectCourse }) {
       })
       .catch((err) => console.warn('Courses fetch error, using local data:', err))
       .finally(() => setLoading(false));
+
+    fetch('/api/me/favorites', { headers, credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.favoritesMalware)) {
+          setFavoriteIds(data.favoritesMalware);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/ratings/summary?targetType=course')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.summaries) setRatingMap(data.summaries);
+      })
+      .catch(() => {});
   }, []);
 
+  const toggleFavorite = async (e, slug) => {
+    e.stopPropagation();
+    sound.click();
+    const prev = favoriteIds;
+    const isFav = prev.includes(slug);
+    const optimistic = isFav ? prev.filter((id) => id !== slug) : [...prev, slug];
+    setFavoriteIds(optimistic);
+
+    try {
+      const res = await fetch('/api/favorites/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'malware', itemId: slug })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFavoriteIds(prev);
+      } else if (Array.isArray(data.favoritesMalware)) {
+        setFavoriteIds(data.favoritesMalware);
+      }
+    } catch {
+      setFavoriteIds(prev);
+    }
+  };
+
   const filteredCourses = courses.filter((c) => {
-    if (filter === 'ALL') return true;
-    return c.level?.toUpperCase() === filter;
+    const levelOk = filter === 'ALL' || c.level?.toUpperCase() === filter;
+    const catOk = categoryFilter === 'ALL' || c.category === categoryFilter;
+    const q = searchTerm.trim().toLowerCase();
+    const qOk = !q || `${c.title} ${c.description} ${c.category}`.toLowerCase().includes(q);
+    return levelOk && catOk && qOk;
   });
 
   const getLevelBadgeClass = (lvl) => {
@@ -47,21 +98,47 @@ export default function CoursesView({ onSelectCourse }) {
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[#0A121E] border border-[#00F0FF]/20 font-mono text-xs">
-          {['ALL', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'].map((lvl) => (
-            <button
-              key={lvl}
-              onClick={() => { sound.click(); setFilter(lvl); }}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                filter === lvl
-                  ? 'bg-[#00F0FF] text-[#050810] font-bold shadow-[0_0_8px_rgba(0,240,255,0.4)]'
-                  : 'text-[#8899A6] hover:text-white'
-              }`}
-            >
-              {lvl}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search 40 courses..."
+            className="px-3 py-1.5 rounded-lg bg-[#0A121E] border border-[#00F0FF]/20 font-mono text-xs text-white focus:outline-none focus:border-[#00F0FF]"
+          />
+          <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[#0A121E] border border-[#00F0FF]/20 font-mono text-xs">
+            {['ALL', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'].map((lvl) => (
+              <button
+                key={lvl}
+                onClick={() => { sound.click(); setFilter(lvl); }}
+                className={`px-3 py-1.5 rounded-md transition-all ${
+                  filter === lvl
+                    ? 'bg-[#00F0FF] text-[#050810] font-bold shadow-[0_0_8px_rgba(0,240,255,0.4)]'
+                    : 'text-[#8899A6] hover:text-white'
+                }`}
+              >
+                {lvl}
+              </button>
+            ))}
+          </div>
         </div>
+      </div>
+
+      {/* Category Filter Bar */}
+      <div className="flex flex-wrap gap-2 font-mono text-xs">
+        {['ALL', 'Malware', 'Network', 'Web App', 'Identity & Social', 'Enterprise'].map((cat) => (
+          <button
+            key={cat}
+            onClick={() => { sound.click(); setCategoryFilter(cat); }}
+            className={`px-3 py-1 rounded-lg border transition ${
+              categoryFilter === cat
+                ? 'bg-[#00FFA3]/15 border-[#00FFA3]/50 text-[#00FFA3] font-bold'
+                : 'bg-[#0A121E]/60 border-white/10 text-[#8899A6] hover:text-white'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
       </div>
 
       {/* Courses Grid */}
@@ -73,14 +150,33 @@ export default function CoursesView({ onSelectCourse }) {
             className="p-5 rounded-xl bg-[#0A121E]/80 border border-[#00F0FF]/20 hover:border-[#00F0FF]/60 hover:shadow-[0_4px_25px_rgba(0,240,255,0.15)] transition-all cursor-pointer flex flex-col justify-between group"
           >
             <div>
-              {/* Level Badge & Rank */}
+              {/* Level Badge & Favorite Heart */}
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-[10px] font-mono px-2 py-0.5 rounded border font-bold uppercase ${getLevelBadgeClass(c.level)}`}>
                   {c.level}
                 </span>
-                <span className="text-[11px] font-mono text-[#00FFA3] font-semibold">
-                  Course Rank: {c.userRank || '#1'}
-                </span>
+                <div className="flex items-center gap-2">
+                  {ratingMap[c.slug] && (
+                    <span className="text-[11px] font-mono text-amber-400 font-semibold">
+                      ★ {ratingMap[c.slug].ratingAvg.toFixed(1)} ({ratingMap[c.slug].ratingCount})
+                    </span>
+                  )}
+                  <span className="text-[11px] font-mono text-[#00FFA3] font-semibold">
+                    {c.unlockedCount > 0 ? `${c.unlockedCount}/3 Unlocked` : `From ₹${c.minPriceInr || 199}`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={favoriteIds.includes(c.slug) ? `Remove ${c.title} from favorites` : `Add ${c.title} to favorites`}
+                    onClick={(e) => toggleFavorite(e, c.slug)}
+                    className="p-1.5 rounded-lg bg-[#070C18] border border-white/10 hover:border-red-400/50 transition-colors"
+                  >
+                    <Heart
+                      className={`w-4 h-4 transition-colors ${
+                        favoriteIds.includes(c.slug) ? 'text-red-500 fill-red-500' : 'text-[#8899A6] hover:text-red-400'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
               {/* Title & Description */}
@@ -101,7 +197,7 @@ export default function CoursesView({ onSelectCourse }) {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <GraduationCap className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{c.chapterCount} Chapters</span>
+                  <span>{c.topicsLabel || `${c.chaptersCount || c.chapters?.length || 0} Chapters`}</span>
                 </div>
               </div>
 

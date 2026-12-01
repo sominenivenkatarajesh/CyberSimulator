@@ -3,9 +3,14 @@
 *.env
 .env.*
 !.env.example
-*.env.example
+!*/.env.example
+!*/**/.env.example
 backend/.env
 legacy/server/.env
+*.pem
+*.key
+*.pfx
+*.p12
 
 # Dependencies & Environments
 node_modules/

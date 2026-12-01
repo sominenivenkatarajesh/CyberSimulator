@@ -16,13 +16,113 @@
         "parTimeSeconds": 180,
         "lesson": {
           "title": "Understanding Malware & Threat Taxonomy",
-          "content": "Malware (malicious software) is software made to harm, spy on, or take control of a device.\n\nKey variants:\n• Virus: Attaches to legitimate files and spreads when run by a user.\n• Worm: Spreads by itself over the network without requiring user interaction.\n• Trojan: Disguises itself as useful software but secretly executes harmful background code.\n• Ransomware: Encrypts/locks user files and extorts a ransom payment for decryption.\n• Spyware and Keyloggers: Covertly record user activity, keystrokes, and sensitive credentials.\n• Botnet: A swarm of infected devices centrally commanded and controlled by an external attacker.\n• Rootkit: Hides itself deep within operating system kernels or firmware to maintain persistent stealth access.",
+          "content": "Malware (malicious software) is software built to damage, steal from, spy on, or take control of a device without the owner's informed consent. It is not a single technique — it's a category covering very different mechanisms, which is why incident response differs by type.",
           "diagramType": "malware-types",
-          "realWorldExample": "A user downloads a \"free PDF converter\" from an untrusted forum. The installer performs the conversion while quietly installing a trojan that beaconed out to an external command-and-control server.",
+          "diagramSteps": [
+            { "step": "1. INGRESS", "detail": "Trojan PDF Dropper (user runs installer)", "color": "red" },
+            { "step": "2. EXECUTION", "detail": "PID 3912 spawned", "color": "amber" },
+            { "step": "3. PERSISTENCE", "detail": "Registry Run key / Scheduled task created", "color": "cyan" },
+            { "step": "4. BEACON", "detail": "C2 outbound established (regular interval)", "color": "purple" }
+          ],
+          "sections": [
+            {
+              "id": "virus",
+              "name": "1. Virus",
+              "whatItIs": "Code that attaches itself to a legitimate, executable host file (a program, a macro in a document, a boot sector). It is inert until that host file is actually run by a user.",
+              "whereUsed": "Low-cost, low-sophistication campaigns targeting systems with weak file-execution controls — infected USB drives, pirated software, macro-enabled Office documents in regions with lax patching. Rare in modern enterprise networks because signature-based antivirus catches most known strains easily.",
+              "whereNotUsed": "Rarely chosen by serious attackers today for high-value targets, because it needs user execution and spreads slowly and visibly compared with worms or fileless techniques. Modern \"virus\" detections are often old strains still circulating on unpatched systems.",
+              "pros": "Simple to understand, works offline, doesn't need network access to spread locally (USB-to-USB).",
+              "cons": "Easily caught by signature-based AV, needs user interaction, spreads slowly, highly visible once file sizes/hashes change.",
+              "realWorldExample": "The 2001 \"Anna Kournikova\" virus spread as an email attachment disguised as a photo; opening it triggered a VBScript that emailed itself to the victim's contacts.",
+              "detectionCommands": "# Windows — check file integrity / recently modified executables\nGet-ChildItem -Path C:\\ -Recurse -Include *.exe,*.dll -ErrorAction SilentlyContinue |\n  Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-2) }\n\n# Compare a file's hash against known-good baseline\nGet-FileHash C:\\Path\\To\\file.exe -Algorithm SHA256\n\n# Linux — compare installed package files against their original checksums\nrpm -Va          # RedHat/CentOS\ndebsums -c       # Debian/Ubuntu",
+              "remediationCommands": "# Windows Defender full scan + quarantine\nStart-MpScan -ScanType FullScan\nGet-MpThreatDetection\nRemove-MpThreat\n\n# Restore a clean file from a known-good backup instead of trusting disinfection\nCopy-Item \"\\\\backup-server\\clean\\app.exe\" \"C:\\Program Files\\App\\app.exe\" -Force",
+              "keyTakeaway": "Prevention (application whitelisting, disabling macros by default, user training) beats cleanup — disinfecting a virus-infected file is unreliable; restoring from a known-clean backup is safer."
+            },
+            {
+              "id": "worm",
+              "name": "2. Worm",
+              "whatItIs": "Self-propagating malware that exploits a network service or protocol vulnerability to copy itself to other machines with no user interaction required.",
+              "whereUsed": "Attackers aiming for fast, wide-reaching impact — ransomware worms (WannaCry, NotPetya), botnet recruitment, or disruptive attacks against unpatched fleets. Especially effective in flat, unsegmented networks.",
+              "whereNotUsed": "Targeted, stealthy espionage campaigns avoid worms — the noisy, fast spread gets detected almost immediately and burns the vulnerability (and the campaign) in hours.",
+              "pros": "Extremely fast lateral spread, no phishing/social engineering needed if the vulnerable service is exposed.",
+              "cons": "Very noisy (floods logs, saturates bandwidth), gets a CVE and patch issued quickly once seen, collateral damage can alert defenders fast.",
+              "realWorldExample": "WannaCry (2017) exploited the SMBv1 \"EternalBlue\" vulnerability (MS17-010) to spread ransomware across 150+ countries within hours, hitting the UK's NHS hospitals.",
+              "detectionCommands": "# Check for the vulnerable SMBv1 protocol still enabled (Windows)\nGet-SmbServerConfiguration | Select EnableSMB1Protocol\n\n# Identify unusual lateral SMB connections\nnetstat -an | findstr \":445\"\n\n# Linux — watch for unusual outbound scanning activity\nsudo tcpdump -i eth0 'tcp[tcpflags] & tcp-syn != 0' -c 50",
+              "remediationCommands": "# Disable SMBv1 (the specific vector WannaCry used)\nDisable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol\n\n# Apply the missing security patch\nGet-HotFix | Where-Object {$_.HotFixID -eq \"KB4012212\"}   # check if patched\nwusa.exe /quiet /norestart <patch-file>.msu                 # apply patch\n\n# Isolate an infected host from the network immediately (contain before clean)\nnetsh advfirewall set allprofiles state on\nnetsh advfirewall firewall add rule name=\"BlockAll\" dir=out action=block remoteip=any",
+              "keyTakeaway": "Patch management and network segmentation are the actual defense — a worm can't spread across a segment boundary it can't reach."
+            },
+            {
+              "id": "trojan",
+              "name": "3. Trojan",
+              "whatItIs": "Malware disguised as, or bundled with, legitimate-looking software. It does not self-replicate; it relies entirely on the user voluntarily running it.",
+              "whereUsed": "Extremely common — it's the preferred initial-access method for most modern attackers because it bypasses network-level defenses by convincing a human to run it directly. Used in banking fraud (banking trojans like Emotet, TrickBot), remote access (RATs), and as droppers for second-stage payloads.",
+              "whereNotUsed": "Attacks that need zero user interaction (e.g., exploiting an internet-facing server directly) don't need a trojan at all.",
+              "pros": "Bypasses perimeter firewalls/IDS because the user initiates the connection outward (easier to blend with legitimate traffic); very effective combined with social engineering.",
+              "cons": "Entirely dependent on successful social engineering; security-aware users and application control can block it before execution.",
+              "realWorldExample": "A user downloads a \"free PDF converter\" from an untrusted forum. The installer genuinely converts the file (so nothing looks wrong) while silently dropping a secondary executable that establishes a beacon to a command-and-control (C2) server.",
+              "attackChain": [
+                "Ingress: Trojan PDF-converter installer downloaded and executed by the user.",
+                "Execution: Installer spawns a child process (e.g., PID 3912) that is not part of the legitimate converter — this is the first forensic red flag (unexpected parent-child process relationship).",
+                "Persistence (often added at this stage): A registry Run key or scheduled task is created so the implant restarts after reboot.",
+                "Beacon: The implant opens an outbound connection to a C2 address on a regular interval — this regularity (beaconing) is what defenders hunt for."
+              ],
+              "detectionCommands": "# Find processes with an unexpected parent (e.g., explorer.exe spawning unknown binaries)\nGet-CimInstance Win32_Process | Select ProcessId, Name, ParentProcessId, CommandLine\n\n# Check outbound connections for a specific suspicious PID\nGet-Process -Id 3912 | Select Path\nnetstat -ano | findstr 3912\n\n# Check for persistence in Run keys\nreg query HKCU\\Software\\Microsoft\\CurrentVersion\\Run\nreg query HKLM\\Software\\Microsoft\\CurrentVersion\\Run\n\n# Check scheduled tasks for anything unfamiliar\nschtasks /query /fo LIST /v",
+              "remediationCommands": "# Kill the malicious process\ntaskkill /PID 3912 /F\n\n# Remove the persistence entry\nreg delete HKCU\\Software\\Microsoft\\CurrentVersion\\Run /v \"PDFHelper\" /f\nschtasks /delete /tn \"PDFUpdateTask\" /f\n\n# Quarantine the dropped file (don't just delete — preserve for analysis)\nMove-Item \"C:\\Users\\Public\\converter_helper.exe\" \"C:\\Quarantine\\converter_helper.exe.bad\"\n\n# Block the C2 address at the firewall\nnetsh advfirewall firewall add rule name=\"BlockC2\" dir=out action=block remoteip=185.22.x.x",
+              "keyTakeaway": "Trojans succeed through deception, not technical sophistication — application whitelisting (only allow approved signed executables to run) stops them even when the user is fooled."
+            },
+            {
+              "id": "ransomware",
+              "name": "4. Ransomware",
+              "whatItIs": "Malware that encrypts the victim's files (or locks the system) and demands payment for the decryption key.",
+              "whereUsed": "The dominant financially-motivated attack today — against hospitals, schools, municipalities, and businesses of all sizes, because the \"pay or lose everything\" pressure is extremely effective and payments are hard to trace (cryptocurrency).",
+              "whereNotUsed": "Espionage campaigns avoid ransomware — encrypting files announces the intrusion immediately, which defeats a spy's goal of staying hidden.",
+              "pros": "Direct, fast monetization; double-extortion (steal data AND encrypt) increases pressure; works even without a buyer for stolen data.",
+              "cons": "High attention from law enforcement; paying doesn't guarantee a working decryptor; backups defeat the entire business model.",
+              "realWorldExample": "A ransomware strain encrypts a file server's shares, renames files to .locked, and drops a README_DECRYPT.txt ransom note. If shadow copies (VSS) weren't also deleted, Windows' built-in volume shadow copies can restore files for free.",
+              "detectionCommands": "# Watch for mass file renames / high-rate file writes (a core IOC)\nGet-WinEvent -LogName \"Microsoft-Windows-Windows Defender/Operational\" |\n  Where-Object {$_.Id -eq 1116}   # Defender detected malware\n\n# Check if Volume Shadow Copies were deleted (classic ransomware pre-step)\nvssadmin list shadows\n\n# Look for the ransom note file pattern across shares\nGet-ChildItem -Path \\\\fileserver\\share -Recurse -Filter \"*DECRYPT*\" -ErrorAction SilentlyContinue",
+              "remediationCommands": "# Isolate the infected host immediately — disconnect from network\nDisable-NetAdapter -Name \"Ethernet\" -Confirm:$false\n\n# Kill the encrypting process (identify via high disk I/O)\nGet-Process | Sort-Object CPU -Descending | Select -First 10\ntaskkill /PID <pid> /F\n\n# Restore from shadow copy (if not deleted by the attacker)\nvssadmin list shadows\n# then use Previous Versions in File Explorer, or:\nmklink /d C:\\Restore \\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopyX\\\n\n# Restore from offline/immutable backup (the reliable method)\nrobocopy \\\\backup-server\\clean-snapshot\\ D:\\restore\\ /E /Z",
+              "keyTakeaway": "Never pay without expert/legal guidance — payment doesn't guarantee recovery and funds future attacks. Offline, immutable backups are the only reliable defense."
+            },
+            {
+              "id": "spyware",
+              "name": "5. Spyware & Keyloggers",
+              "whatItIs": "Malware that silently monitors user activity — keystrokes, screenshots, clipboard, browsing — and exfiltrates it.",
+              "whereUsed": "Credential theft, corporate/personal espionage, stalkerware (a serious, often overlooked abuse case against domestic abuse victims).",
+              "pros": "Very stealthy — low system impact if well written, hard to notice without active hunting.",
+              "cons": "Needs a reliable exfiltration channel which can be caught by network monitoring; antivirus heuristics increasingly flag keyboard-hooking behavior.",
+              "realWorldExample": "A keylogger embedded in a \"free software crack\" captures banking credentials and emails them to the attacker every hour.",
+              "detectionCommands": "# Check for processes hooking keyboard input (suspicious DLL injection)\nGet-Process | ForEach-Object { $_.Modules } | Where-Object {$_.ModuleName -like \"*hook*\"}\n\n# Check startup items and browser extensions for unfamiliar entries\nGet-CimInstance Win32_StartupCommand",
+              "remediationCommands": "taskkill /PID <pid> /F\nreg delete HKCU\\Software\\Microsoft\\CurrentVersion\\Run /v \"SysHelper\" /f\n# Rotate ALL credentials that may have been typed since infection\n# Enable MFA on every affected account",
+              "keyTakeaway": "Assume every password typed during the infection window is compromised — rotate credentials, don't just remove the malware."
+            },
+            {
+              "id": "botnet",
+              "name": "6. Botnet",
+              "whatItIs": "A network of compromised devices (\"bots\") controlled centrally by an attacker (the \"bot herder\") via a C2 channel, used collectively for DDoS, spam, or credential stuffing.",
+              "whereUsed": "Large-scale attacks needing distributed volume — DDoS-for-hire, cryptomining at scale, mass spam/phishing sending.",
+              "pros": "Massive combined bandwidth/compute; attribution is hard since traffic comes from thousands of innocent victims' IPs.",
+              "cons": "A single sinkholed C2 domain can disable the entire botnet at once; very visible at the network level once traffic patterns are analyzed.",
+              "realWorldExample": "The Mirai botnet (2016) compromised IoT devices (cameras, routers) via default credentials and used them to launch some of the largest DDoS attacks recorded.",
+              "detectionCommands": "# Check outbound connections to known bad IP ranges / unusual ports\nnetstat -an | findstr ESTABLISHED\n\n# DNS query logs for C2 domain lookups\nGet-DnsClientCache | Where-Object {$_.Name -like \"*suspicious-domain*\"}",
+              "remediationCommands": "# Block known C2 domains at the DNS/firewall level\nAdd-DnsServerQueryResolutionPolicy -Name \"BlockC2\" -Action IGNORE -FQDN \"EQ,badc2domain.com\"\n\n# Change default credentials on IoT/embedded devices (the actual root cause)"
+            },
+            {
+              "id": "rootkit",
+              "name": "7. Rootkit",
+              "whatItIs": "Malware designed to hide its own presence (and that of other malware) by modifying the operating system kernel or firmware itself, so standard tools can no longer see it.",
+              "whereUsed": "High-value, long-term persistence operations — nation-state espionage, maintaining undetected access to critical infrastructure.",
+              "pros": "Nearly invisible to normal OS-level tools since it subverts the OS's own reporting.",
+              "cons": "Extremely complex to write reliably; a bug can crash the system and expose it instantly; requires offline/external tools to even detect.",
+              "realWorldExample": "Stuxnet used rootkit components to hide its presence on Windows systems controlling industrial equipment.",
+              "detectionCommands": "# Boot from external/clean media and scan the disk offline\n# Use a dedicated rootkit scanner (chkrootkit, rkhunter on a live Linux USB)\nsudo rkhunter --check\nsudo chkrootkit\n\n# Compare system file hashes against a known-clean baseline from outside the OS",
+              "remediationCommands": "# Full OS reinstall from a trusted source is the only reliable fix — a rootkit-infected system can never be fully trusted again, even after \"removal.\""
+            }
+          ],
+          "realWorldExample": "A user downloads a \"free PDF converter\" from an untrusted forum. The installer genuinely converts the file (so nothing looks wrong) while silently dropping a secondary executable that creates persistence and establishes a regular beacon to a command-and-control (C2) server.",
           "keyTakeaways": [
-            "Malware has a malicious purpose (theft, disruption, or unauthorized access).",
-            "Most infections require user action (such as executing downloads or clicking links).",
-            "Different malware classifications require distinct incident containment and remediation steps."
+            "Malware categories differ by propagation method (user action vs. self-spreading vs. network exploit), which dictates detection strategy (process/registry hunting vs. network traffic analysis vs. patch auditing).",
+            "Containment order generally follows: isolate → identify → eradicate → recover → review — never skip isolation, or cleanup can be undone by ongoing reinfection.",
+            "Commands shown above are defensive/forensic tools already built into Windows and Linux (PowerShell cmdlets, netstat, reg, schtasks, vssadmin, rkhunter) — the same tools a real SOC analyst uses."
           ]
         },
         "exercises": [

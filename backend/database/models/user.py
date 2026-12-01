@@ -8,7 +8,8 @@ def create_user_doc(fullname, username, email, hashed_password):
         'password': hashed_password,
         'score': 0,
         'simulationsCompleted': 0,
-        'rank': 'Recruit',
+        'role': 'learner',
+        'rank': 'User',
         'nextRank': 'Junior Defender',
         'nextRankScore': 500,
         'progressPercent': 0,
@@ -16,6 +17,11 @@ def create_user_doc(fullname, username, email, hashed_password):
         'twoFactorEnabled': False,
         'emailVerified': False,
         'timezone': 'UTC',
+        'lastLoginDate': None,
+        'streakDays': 0,
+        'longestStreak': 0,
+        'favoritesMalware': [],
+        'favoritesSimulators': [],
         'createdAt': datetime.datetime.utcnow().isoformat(),
         'updatedAt': datetime.datetime.utcnow().isoformat()
     }

@@ -1,0 +1,442 @@
+import base64
+import datetime
+import hashlib
+import hmac
+import json
+import secrets
+import urllib.request
+from flask import Blueprint, jsonify, request
+from app.config import (
+    RAZORPAY_KEY_ID,
+    RAZORPAY_KEY_SECRET,
+    RAZORPAY_WEBHOOK_SECRET,
+    ALLOW_DEMO_PAYMENTS,
+)
+from app.middleware.auth import require_auth, get_current_user_from_req
+from database.connection import get_db, get_in_memory_store
+from database.seed.course_levels import DEFAULT_LEVEL_PRICES, ACCESS_DAYS
+from database.seed.cyber_courses_catalog import ALL_40_METADATA
+
+payments_bp = Blueprint('payments', __name__)
+VALID_LEVELS = ('beginner', 'intermediate', 'advanced')
+
+
+def _norm_slug(course_slug):
+    return 'ransomware' if course_slug == 'ransomware-defense' else course_slug
+
+
+def get_level_price(course_slug, level):
+    slug = _norm_slug(course_slug)
+    db = get_db()
+    if db is not None:
+        doc = db.course_levels.find_one({'courseSlug': slug, 'level': level})
+        if doc and isinstance(doc.get('priceInr'), (int, float)):
+            return int(doc['priceInr'])
+    else:
+        for d in get_in_memory_store().get('course_levels', []):
+            if d.get('courseSlug') == slug and d.get('level') == level:
+                return int(d.get('priceInr', DEFAULT_LEVEL_PRICES.get(level, 199)))
+    return int(DEFAULT_LEVEL_PRICES.get(level, 199))
+
+
+def _evaluate_purchase_record(rec, now_dt):
+    if not rec:
+        return {
+            'unlocked': False,
+            'expired': False,
+            'expiringSoon': False,
+            'remainingDays': 0,
+            'purchaseDate': None,
+            'expiryDate': None,
+            'renewalHistory': [],
+        }
+    exp_str = rec.get('expiryDate') or ''
+    try:
+        exp_dt = datetime.datetime.fromisoformat(exp_str.replace('Z', ''))
+    except Exception:
+        exp_dt = now_dt - datetime.timedelta(seconds=1)
+
+    delta_secs = (exp_dt - now_dt).total_seconds()
+    remaining_days = max(0, int((delta_secs + 86399) // 86400)) if delta_secs > 0 else 0
+    unlocked = delta_secs > 0
+    expired = not unlocked
+    expiring_soon = unlocked and remaining_days <= 7
+    return {
+        'unlocked': unlocked,
+        'expired': expired,
+        'expiringSoon': expiring_soon,
+        'remainingDays': remaining_days,
+        'purchaseDate': rec.get('purchaseDate'),
+        'expiryDate': rec.get('expiryDate'),
+        'renewalHistory': rec.get('renewalHistory', []),
+    }
+
+
+def get_user_course_access_map(username, course_slug, user_role='learner'):
+    slug = _norm_slug(course_slug)
+    now_dt = datetime.datetime.utcnow()
+    db = get_db()
+    records = {}
+
+    if user_role == 'admin':
+        out = {}
+        for lvl in VALID_LEVELS:
+            out[lvl] = {
+                'level': lvl,
+                'priceInr': get_level_price(slug, lvl),
+                'accessDays': ACCESS_DAYS,
+                'unlocked': True,
+                'expired': False,
+                'expiringSoon': False,
+                'remainingDays': ACCESS_DAYS,
+                'purchaseDate': None,
+                'expiryDate': None,
+                'renewalHistory': [],
+                'adminBypass': True,
+            }
+        return out
+
+    if db is not None and username:
+        for p in db.purchases.find({'username': username, 'courseSlug': slug}):
+            records[p.get('level')] = p
+    elif username:
+        for p in get_in_memory_store().get('purchases', []):
+            if p.get('username') == username and p.get('courseSlug') == slug:
+                records[p.get('level')] = p
+
+    out = {}
+    for lvl in VALID_LEVELS:
+        ev = _evaluate_purchase_record(records.get(lvl), now_dt)
+        ev['level'] = lvl
+        ev['priceInr'] = get_level_price(slug, lvl)
+        ev['accessDays'] = ACCESS_DAYS
+        out[lvl] = ev
+    return out
+
+
+def has_active_level_access(username, course_slug, level, user_role='learner'):
+    if user_role == 'admin':
+        return True
+    access_map = get_user_course_access_map(username, course_slug, user_role=user_role)
+    return bool(access_map.get(level, {}).get('unlocked'))
+
+
+def grant_or_renew_level_access(username, course_slug, level, payment_id, amount_paise):
+    slug = _norm_slug(course_slug)
+    now_dt = datetime.datetime.utcnow()
+    now_iso = now_dt.isoformat()
+    db = get_db()
+
+    existing = None
+    if db is not None:
+        existing = db.purchases.find_one({'username': username, 'courseSlug': slug, 'level': level})
+    else:
+        for p in get_in_memory_store().get('purchases', []):
+            if p.get('username') == username and p.get('courseSlug') == slug and p.get('level') == level:
+                existing = p
+                break
+
+    base_dt = now_dt
+    action_type = 'initial'
+    if existing:
+        action_type = 'renewal'
+        try:
+            cur_exp = datetime.datetime.fromisoformat((existing.get('expiryDate') or '').replace('Z', ''))
+            if cur_exp > now_dt:
+                base_dt = cur_exp
+        except Exception:
+            pass
+
+    new_exp_dt = base_dt + datetime.timedelta(days=ACCESS_DAYS)
+    new_exp_iso = new_exp_dt.isoformat()
+    history = list(existing.get('renewalHistory', [])) if existing else []
+    history.append({
+        'type': action_type,
+        'date': now_iso,
+        'expiryDate': new_exp_iso,
+        'paymentId': payment_id,
+        'amountPaise': amount_paise,
+    })
+
+    doc = {
+        'username': username,
+        'courseSlug': slug,
+        'level': level,
+        'purchaseDate': existing.get('purchaseDate', now_iso) if existing else now_iso,
+        'expiryDate': new_exp_iso,
+        'status': 'active',
+        'lastPaymentId': payment_id,
+        'renewalHistory': history,
+        'updatedAt': now_iso,
+    }
+
+    if db is not None:
+        db.purchases.update_one(
+            {'username': username, 'courseSlug': slug, 'level': level},
+            {'$set': doc},
+            upsert=True
+        )
+    else:
+        purchases = get_in_memory_store().setdefault('purchases', [])
+        if existing:
+            existing.update(doc)
+        else:
+            purchases.append(doc)
+
+    return doc
+
+
+def _create_razorpay_order(amount_paise, receipt, notes):
+    auth_raw = f"{RAZORPAY_KEY_ID}:{RAZORPAY_KEY_SECRET}".encode('utf-8')
+    auth_b64 = base64.b64encode(auth_raw).decode('ascii')
+    body = json.dumps({
+        'amount': amount_paise,
+        'currency': 'INR',
+        'receipt': receipt[:40],
+        'notes': notes,
+    }).encode('utf-8')
+    req = urllib.request.Request(
+        'https://api.razorpay.com/v1/orders',
+        data=body,
+        headers={
+            'Authorization': f'Basic {auth_b64}',
+            'Content-Type': 'application/json',
+        },
+        method='POST',
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode('utf-8'))
+
+
+def _verify_razorpay_signature(order_id, payment_id, signature, secret):
+    if not order_id or not payment_id or not signature or not secret:
+        return False
+    msg = f"{order_id}|{payment_id}".encode('utf-8')
+    expected = hmac.new(secret.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+@payments_bp.route('/course-access/<course_slug>', methods=['GET'])
+@require_auth
+def get_course_access(course_slug):
+    slug = _norm_slug(course_slug)
+    if slug not in ALL_40_METADATA:
+        return jsonify({'success': False, 'error': 'Course not found.'}), 404
+    user = get_current_user_from_req()
+    access_map = get_user_course_access_map(
+        user.get('username'),
+        slug,
+        user_role=user.get('role', 'learner')
+    )
+    return jsonify({'success': True, 'courseSlug': slug, 'levels': access_map})
+
+
+@payments_bp.route('/create-order', methods=['POST'])
+@require_auth
+def create_payment_order():
+    user = get_current_user_from_req()
+    username = user.get('username')
+    data = request.get_json() or {}
+    slug = _norm_slug((data.get('courseSlug') or '').strip())
+    level = (data.get('level') or '').strip().lower()
+
+    if slug not in ALL_40_METADATA or level not in VALID_LEVELS:
+        return jsonify({'success': False, 'error': 'Valid courseSlug and level are required.'}), 400
+
+    price_inr = get_level_price(slug, level)
+    amount_paise = price_inr * 100
+    now_iso = datetime.datetime.utcnow().isoformat()
+    notes = {'username': username, 'courseSlug': slug, 'level': level}
+
+    if RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
+        try:
+            rzp_order = _create_razorpay_order(amount_paise, f"rcpt_{slug[:12]}_{level[:3]}_{secrets.token_hex(3)}", notes)
+            order_id = rzp_order['id']
+            key_id = RAZORPAY_KEY_ID
+            is_demo = False
+        except Exception as e:
+            return jsonify({'success': False, 'error': f'Razorpay order creation failed: {str(e)}'}), 502
+    elif ALLOW_DEMO_PAYMENTS:
+        order_id = f"order_demo_{secrets.token_hex(6)}"
+        key_id = 'rzp_test_demo'
+        is_demo = True
+    else:
+        return jsonify({
+            'success': False,
+            'error': 'Razorpay keys are not configured on the server (set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env).'
+        }), 503
+
+    payment_doc = {
+        'orderId': order_id,
+        'razorpayPaymentId': None,
+        'username': username,
+        'courseSlug': slug,
+        'level': level,
+        'amountPaise': amount_paise,
+        'priceInr': price_inr,
+        'currency': 'INR',
+        'status': 'created',
+        'isDemo': is_demo,
+        'createdAt': now_iso,
+        'verifiedAt': None,
+    }
+    db = get_db()
+    if db is not None:
+        db.payments.insert_one(dict(payment_doc))
+    else:
+        get_in_memory_store().setdefault('payments', []).append(payment_doc)
+
+    return jsonify({
+        'success': True,
+        'orderId': order_id,
+        'amountPaise': amount_paise,
+        'priceInr': price_inr,
+        'currency': 'INR',
+        'keyId': key_id,
+        'isDemo': is_demo,
+        'courseTitle': ALL_40_METADATA[slug]['title'],
+        'level': level,
+    })
+
+
+@payments_bp.route('/verify', methods=['POST'])
+@require_auth
+def verify_payment():
+    user = get_current_user_from_req()
+    username = user.get('username')
+    data = request.get_json() or {}
+    order_id = (data.get('razorpay_order_id') or '').strip()
+    payment_id = (data.get('razorpay_payment_id') or '').strip()
+    signature = (data.get('razorpay_signature') or '').strip()
+
+    if not order_id or not payment_id:
+        return jsonify({'success': False, 'error': 'Missing payment verification fields.'}), 400
+
+    db = get_db()
+    order_rec = None
+    if db is not None:
+        order_rec = db.payments.find_one({'orderId': order_id, 'username': username})
+        dup = db.payments.find_one({'razorpayPaymentId': payment_id, 'status': 'paid'})
+        if dup:
+            access_map = get_user_course_access_map(username, dup.get('courseSlug'), user.get('role', 'learner'))
+            return jsonify({'success': True, 'duplicate': True, 'message': 'Payment already processed.', 'levels': access_map})
+    else:
+        payments_list = get_in_memory_store().get('payments', [])
+        order_rec = next((p for p in payments_list if p.get('orderId') == order_id and p.get('username') == username), None)
+        dup = next((p for p in payments_list if p.get('razorpayPaymentId') == payment_id and p.get('status') == 'paid'), None)
+        if dup:
+            access_map = get_user_course_access_map(username, dup.get('courseSlug'), user.get('role', 'learner'))
+            return jsonify({'success': True, 'duplicate': True, 'message': 'Payment already processed.', 'levels': access_map})
+
+    if not order_rec:
+        return jsonify({'success': False, 'error': 'Order not found for this user.'}), 404
+
+    if order_rec.get('isDemo') and ALLOW_DEMO_PAYMENTS:
+        sig_ok = bool(signature == 'demo_verified')
+    else:
+        sig_ok = _verify_razorpay_signature(order_id, payment_id, signature, RAZORPAY_KEY_SECRET)
+
+    if not sig_ok:
+        return jsonify({'success': False, 'error': 'Invalid Razorpay payment signature.'}), 400
+
+    now_iso = datetime.datetime.utcnow().isoformat()
+    if db is not None:
+        db.payments.update_one(
+            {'orderId': order_id},
+            {'$set': {'razorpayPaymentId': payment_id, 'status': 'paid', 'verifiedAt': now_iso}}
+        )
+    else:
+        order_rec['razorpayPaymentId'] = payment_id
+        order_rec['status'] = 'paid'
+        order_rec['verifiedAt'] = now_iso
+
+    purchase = grant_or_renew_level_access(
+        username,
+        order_rec['courseSlug'],
+        order_rec['level'],
+        payment_id,
+        order_rec['amountPaise'],
+    )
+    access_map = get_user_course_access_map(username, order_rec['courseSlug'], user.get('role', 'learner'))
+    return jsonify({
+        'success': True,
+        'message': f"Unlocked {order_rec['level']} level for {ACCESS_DAYS} days.",
+        'purchase': purchase,
+        'levels': access_map,
+    })
+
+
+@payments_bp.route('/webhook', methods=['POST'])
+def razorpay_webhook():
+    if not RAZORPAY_WEBHOOK_SECRET:
+        return jsonify({'success': False, 'error': 'Webhook secret not configured.'}), 503
+
+    raw_body = request.get_data()
+    sig = request.headers.get('X-Razorpay-Signature', '')
+    expected = hmac.new(RAZORPAY_WEBHOOK_SECRET.encode('utf-8'), raw_body, hashlib.sha256).hexdigest()
+    if not sig or not hmac.compare_digest(expected, sig):
+        return jsonify({'success': False, 'error': 'Invalid webhook signature.'}), 400
+
+    payload = json.loads(raw_body.decode('utf-8') or '{}')
+    event = payload.get('event')
+    if event not in ('payment.captured', 'order.paid'):
+        return jsonify({'success': True, 'ignored': event})
+
+    entity = payload.get('payload', {}).get('payment', {}).get('entity', {})
+    payment_id = entity.get('id')
+    order_id = entity.get('order_id')
+    notes = entity.get('notes') or {}
+    username = notes.get('username')
+    course_slug = _norm_slug(notes.get('courseSlug') or '')
+    level = (notes.get('level') or '').lower()
+
+    if not payment_id or not order_id or not username or course_slug not in ALL_40_METADATA or level not in VALID_LEVELS:
+        return jsonify({'success': False, 'error': 'Missing required webhook metadata.'}), 400
+
+    db = get_db()
+    if db is not None:
+        dup = db.payments.find_one({'razorpayPaymentId': payment_id, 'status': 'paid'})
+        if dup:
+            return jsonify({'success': True, 'duplicate': True})
+        now_iso = datetime.datetime.utcnow().isoformat()
+        db.payments.update_one(
+            {'orderId': order_id},
+            {'$set': {'razorpayPaymentId': payment_id, 'status': 'paid', 'verifiedAt': now_iso}},
+            upsert=True
+        )
+    else:
+        payments_list = get_in_memory_store().setdefault('payments', [])
+        dup = next((p for p in payments_list if p.get('razorpayPaymentId') == payment_id and p.get('status') == 'paid'), None)
+        if dup:
+            return jsonify({'success': True, 'duplicate': True})
+        now_iso = datetime.datetime.utcnow().isoformat()
+        rec = next((p for p in payments_list if p.get('orderId') == order_id), None)
+        if rec:
+            rec['razorpayPaymentId'] = payment_id
+            rec['status'] = 'paid'
+            rec['verifiedAt'] = now_iso
+
+    grant_or_renew_level_access(username, course_slug, level, payment_id, entity.get('amount', 0))
+    return jsonify({'success': True})
+
+
+@payments_bp.route('/history', methods=['GET'])
+@require_auth
+def get_payment_history():
+    user = get_current_user_from_req()
+    username = user.get('username')
+    db = get_db()
+    if db is not None:
+        purchases = [
+            {k: v for k, v in p.items() if k != '_id'}
+            for p in db.purchases.find({'username': username})
+        ]
+        payments = [
+            {k: v for k, v in p.items() if k != '_id'}
+            for p in db.payments.find({'username': username}).sort('createdAt', -1)
+        ]
+    else:
+        store = get_in_memory_store()
+        purchases = [p for p in store.get('purchases', []) if p.get('username') == username]
+        payments = [p for p in store.get('payments', []) if p.get('username') == username]
+    return jsonify({'success': True, 'purchases': purchases, 'payments': payments})

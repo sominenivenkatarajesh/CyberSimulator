@@ -16,6 +16,7 @@ export default function LoginCard({
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorCode, setErrorCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [cardShake, setCardShake] = useState(false);
 
@@ -40,6 +41,7 @@ export default function LoginCard({
     }
 
     setErrorMsg('');
+    setErrorCode('');
     setLoading(true);
     sound.click();
 
@@ -47,6 +49,7 @@ export default function LoginCard({
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ identifier: identifier.trim(), username: identifier.trim(), password })
       });
       const data = await res.json();
@@ -54,24 +57,10 @@ export default function LoginCard({
       if (res.ok && data.success) {
         handleSuccess(data.user, data.token);
       } else {
-        const idLower = identifier.trim().toLowerCase();
-        if (idLower === 'admin' && password === 'cyber123') {
-          handleSuccess({ username: 'admin', fullname: 'System Administrator', email: 'admin@cybersim.local', rank: 'Principal Security Architect' }, 'demo_token_admin');
-        } else if (idLower === 'rajesh' || idLower === 'srajesh') {
-          handleSuccess({ username: 'srajesh', fullname: 'rajesh', email: 'rajesh@cybersim.local', rank: 'Senior Analyst' }, 'demo_token_rajesh');
-        } else {
-          triggerError(data.error || 'Access denied: Invalid credentials.');
-        }
+        triggerError(data.error || 'Access denied: Invalid credentials.', data.errorCode || '');
       }
     } catch (err) {
-      const idLower = identifier.trim().toLowerCase();
-      if (idLower === 'admin' && password === 'cyber123') {
-        handleSuccess({ username: 'admin', fullname: 'System Administrator', email: 'admin@cybersim.local', rank: 'Principal Security Architect' }, 'demo_token_admin');
-      } else if (idLower === 'rajesh' || idLower === 'srajesh') {
-        handleSuccess({ username: 'srajesh', fullname: 'rajesh', email: 'rajesh@cybersim.local', rank: 'Senior Analyst' }, 'demo_token_rajesh');
-      } else {
-        triggerError('Authentication server unreachable. Use demo credentials.');
-      }
+      triggerError('Authentication server unreachable. Make sure the backend is running.');
     } finally {
       setLoading(false);
     }
@@ -85,9 +74,10 @@ export default function LoginCard({
     }, 800);
   };
 
-  const triggerError = (msg) => {
+  const triggerError = (msg, code = '') => {
     sound.alert();
     setErrorMsg(msg);
+    setErrorCode(code);
     setCardShake(true);
     if (onAuthResult) onAuthResult('failed', identifier.trim() || 'intruder');
     setTimeout(() => setCardShake(false), 500);
@@ -151,9 +141,24 @@ export default function LoginCard({
 
       {/* Error Alert */}
       {errorMsg && (
-        <div className="my-2 p-2.5 rounded-lg bg-[#ff2e63]/15 border border-[#ff2e63]/50 text-[#ff2e63] text-xs flex items-center gap-2 shrink-0">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{errorMsg}</span>
+        <div role="alert" className="my-2 p-2.5 rounded-lg bg-[#ff2e63]/15 border border-[#ff2e63]/50 text-[#ff2e63] text-xs flex items-start gap-2 shrink-0">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            {errorCode === 'ACCOUNT_NOT_FOUND' ? (
+              <>
+                No account found with these details.{' '}
+                <button
+                  type="button"
+                  onClick={() => { sound.click(); onSwitchMode('register'); }}
+                  className="underline font-bold text-[#00ff41] hover:text-white"
+                >
+                  Create a new account.
+                </button>
+              </>
+            ) : (
+              errorMsg
+            )}
+          </span>
         </div>
       )}
 
@@ -259,6 +264,11 @@ export default function LoginCard({
         >
           Create an account
         </button>
+        <div className="mt-2">
+          <a href="/contact" className="text-[#8899A6] hover:text-[#00ff41] underline">
+            Contact Support
+          </a>
+        </div>
       </div>
     </motion.div>
   );

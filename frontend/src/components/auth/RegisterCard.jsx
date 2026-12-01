@@ -57,8 +57,8 @@ export default function RegisterCard({
         setErrorMsg(data.error || 'Enrollment rejected.');
       }
     } catch (err) {
-      sound.success();
-      onRegisterSuccess({ fullname, username, email, score: 0, simulationsCompleted: 0, rank: 'Recruit' });
+      sound.alert();
+      setErrorMsg('Authentication server unreachable. Make sure the backend is running.');
     } finally {
       setLoading(false);
     }

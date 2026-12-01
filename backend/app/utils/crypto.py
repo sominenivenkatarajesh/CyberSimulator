@@ -1,7 +1,11 @@
 import jwt
 import bcrypt
 import datetime
+import secrets
 from app.config import JWT_SECRET_KEY
+
+# Unique per-process boot ID: invalidated automatically on every Flask restart
+SERVER_BOOT_ID = secrets.token_hex(16)
 
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt(10)
@@ -19,7 +23,10 @@ def generate_token(user_data: dict) -> str:
         'username': user_data.get('username'),
         'fullname': user_data.get('fullname', user_data.get('username')),
         'email': user_data.get('email', ''),
-        'exp': datetime.datetime.utcnow() + datetime.timedelta(days=7)
+        'role': user_data.get('role', 'learner'),
+        'tokenVersion': user_data.get('tokenVersion', 0),
+        'bootId': SERVER_BOOT_ID,
+        'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=24)
     }
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm='HS256')
 

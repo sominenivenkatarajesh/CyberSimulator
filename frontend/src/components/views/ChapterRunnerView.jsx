@@ -15,9 +15,9 @@ import {
 import SafetyBadge from '../SafetyBadge';
 import { sound } from '../../utils/sound';
 
-export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCompleteChapter }) {
+export default function ChapterRunnerView({ courseSlug, chapterId, initialStep = 1, onBack, onCompleteChapter }) {
   const [chapter, setChapter] = useState(null);
-  const [currentStep, setCurrentStep] = useState(1); // 1: Learn, 2: Exercises, 3: Practical, 4: Simulator
+  const [currentStep, setCurrentStep] = useState(initialStep); // 1: Learn, 2: Exercises, 3: Practical, 4: Simulator
   const [loading, setLoading] = useState(true);
 
   // Step 2 Exercise state
@@ -63,6 +63,42 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
       .finally(() => setLoading(false));
   }, [courseSlug, chapterId]);
 
+  const buildAuthHeaders = (isJson = true) => {
+    const token = sessionStorage.getItem('cyber_token');
+    const h = {};
+    if (isJson) h['Content-Type'] = 'application/json';
+    if (token) h['Authorization'] = `Bearer ${token}`;
+    return h;
+  };
+
+  const markStepComplete = (stepName) => {
+    if (!courseSlug || !chapterId) return;
+    fetch('/api/progress/step-complete', {
+      method: 'POST',
+      headers: buildAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify({ courseSlug, chapterId, step: stepName })
+    }).catch(() => {});
+  };
+
+  // Record learning progress whenever step changes or chapter completes
+  useEffect(() => {
+    if (!chapter || !courseSlug || !chapterId) return;
+    const isWin = Boolean(debriefResult?.passed || debriefResult?.won);
+    fetch('/api/progress/step', {
+      method: 'POST',
+      headers: buildAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify({
+        courseSlug,
+        chapterId,
+        stepIndex: currentStep,
+        totalSteps: 4,
+        completed: isWin
+      })
+    }).catch(() => {});
+  }, [chapter, courseSlug, chapterId, currentStep, debriefResult?.passed, debriefResult?.won]);
+
   // Timer tick for simulation
   useEffect(() => {
     let interval;
@@ -85,8 +121,10 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
       });
       const data = await res.json();
       setExerciseFeedback(data);
-      if (data.passed) sound.success();
-      else sound.alert();
+      if (data.passed) {
+        sound.success();
+        markStepComplete('exercises');
+      } else sound.alert();
     } catch (e) {
       console.warn('Evaluation fallback:', e);
     }
@@ -103,8 +141,10 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
       });
       const data = await res.json();
       setPracticalFeedback(data);
-      if (data.passed) sound.success();
-      else sound.alert();
+      if (data.passed) {
+        sound.success();
+        markStepComplete('practical');
+      } else sound.alert();
     } catch (e) {
       console.warn('Evaluation fallback:', e);
     }
@@ -173,6 +213,7 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
         });
         const data = await res.json();
         setDebriefResult(data);
+        if (data?.won || data?.passed) markStepComplete('simulator');
       } catch (e) {
         setDebriefResult({
           won: true,
@@ -185,8 +226,22 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
     }
   };
 
-  if (!chapter) {
+  if (loading) {
     return <div className="p-8 text-center font-mono text-sm text-[#8899A6]">Loading chapter module...</div>;
+  }
+
+  if (!chapter) {
+    return (
+      <div className="p-8 text-center font-mono text-sm space-y-4">
+        <p className="text-red-400">Unable to load chapter module ({chapterId}).</p>
+        <button
+          onClick={() => { sound.click(); onBack(); }}
+          className="px-4 py-2 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#00F0FF] text-xs font-bold"
+        >
+          Return to Course
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -238,26 +293,112 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
               {chapter.lesson?.content}
             </div>
 
+            {/* Structured Malware Taxonomy & Blue-Team Playbook Sections */}
+            {Array.isArray(chapter.lesson?.sections) && chapter.lesson.sections.length > 0 && (
+              <div className="space-y-4">
+                {chapter.lesson.sections.map((sec) => (
+                  <div key={sec.id || sec.name} className="p-5 rounded-xl bg-[#070C18] border border-[#00F0FF]/20 space-y-3 font-mono text-xs">
+                    <h3 className="text-base font-orbitron font-bold text-[#00F0FF]">{sec.name}</h3>
+                    {sec.whatItIs && (
+                      <p className="text-[#E0E6ED] leading-relaxed">
+                        <span className="text-white font-bold">What it is: </span>{sec.whatItIs}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {sec.whereUsed && (
+                        <div className="p-3 rounded-lg bg-[#0A121E]/80 border border-white/10">
+                          <span className="text-[10px] text-amber-400 font-bold uppercase block mb-1">Where it's used</span>
+                          <p className="text-[#8899A6] leading-relaxed">{sec.whereUsed}</p>
+                        </div>
+                      )}
+                      {sec.whereNotUsed && (
+                        <div className="p-3 rounded-lg bg-[#0A121E]/80 border border-white/10">
+                          <span className="text-[10px] text-[#00F0FF] font-bold uppercase block mb-1">Where it's not used</span>
+                          <p className="text-[#8899A6] leading-relaxed">{sec.whereNotUsed}</p>
+                        </div>
+                      )}
+                      {sec.pros && (
+                        <div className="p-3 rounded-lg bg-[#0A121E]/80 border border-white/10">
+                          <span className="text-[10px] text-emerald-400 font-bold uppercase block mb-1">Attacker Pros (Conceptual)</span>
+                          <p className="text-[#8899A6] leading-relaxed">{sec.pros}</p>
+                        </div>
+                      )}
+                      {sec.cons && (
+                        <div className="p-3 rounded-lg bg-[#0A121E]/80 border border-white/10">
+                          <span className="text-[10px] text-red-400 font-bold uppercase block mb-1">Attacker Cons / Defender Edge</span>
+                          <p className="text-[#8899A6] leading-relaxed">{sec.cons}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {sec.realWorldExample && (
+                      <div className="p-3 rounded-lg bg-amber-950/20 border-l-2 border-amber-400 text-[#E0E6ED]">
+                        <span className="text-amber-400 font-bold">Real-world example: </span>{sec.realWorldExample}
+                      </div>
+                    )}
+
+                    {Array.isArray(sec.attackChain) && (
+                      <div className="p-3 rounded-lg bg-[#0A121E]/80 border border-purple-500/25 space-y-1">
+                        <span className="text-[10px] text-purple-400 font-bold uppercase block">Attack Chain</span>
+                        <ol className="list-decimal list-inside space-y-1 text-[#E0E6ED]">
+                          {sec.attackChain.map((step, idx) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+
+                    {sec.detectionCommands && (
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-[#00F0FF] font-bold uppercase block">Detection Commands (Defensive / Forensic)</span>
+                        <pre className="p-3 rounded-lg bg-[#050810] border border-[#00F0FF]/20 text-[#00FFA3] overflow-x-auto text-[11px] leading-relaxed">{sec.detectionCommands}</pre>
+                      </div>
+                    )}
+
+                    {sec.remediationCommands && (
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-emerald-400 font-bold uppercase block">Remediation &amp; Recovery Commands</span>
+                        <pre className="p-3 rounded-lg bg-[#050810] border border-emerald-500/20 text-[#E0E6ED] overflow-x-auto text-[11px] leading-relaxed">{sec.remediationCommands}</pre>
+                      </div>
+                    )}
+
+                    {sec.keyTakeaway && (
+                      <div className="p-2.5 rounded bg-emerald-950/20 border border-emerald-500/25 text-emerald-300">
+                        <span className="font-bold">Key takeaway: </span>{sec.keyTakeaway}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Dynamic Diagram Visual */}
             <div className="p-4 rounded-lg bg-[#070C18] border border-[#00F0FF]/20 space-y-2">
               <span className="text-[10px] font-mono text-[#00F0FF] tracking-wider uppercase block font-bold">
                 ATTACK VECTOR DIAGRAM
               </span>
-              <div className="p-4 rounded bg-[#050810] border border-dashed border-[#00F0FF]/30 flex flex-wrap items-center justify-around gap-4 text-xs font-mono text-center">
-                <div className="p-3 rounded border border-red-500/40 bg-red-950/40 text-red-400">
-                  <span className="font-bold block">1. INGRESS</span>
-                  <span className="text-[11px] text-[#8899A6]">Trojan PDF Dropper</span>
-                </div>
-                <span className="text-[#00F0FF] font-bold">→</span>
-                <div className="p-3 rounded border border-amber-500/40 bg-amber-950/40 text-amber-400">
-                  <span className="font-bold block">2. EXECUTION</span>
-                  <span className="text-[11px] text-[#8899A6]">PID 3912 Spawned</span>
-                </div>
-                <span className="text-[#00F0FF] font-bold">→</span>
-                <div className="p-3 rounded border border-purple-500/40 bg-purple-950/40 text-purple-400">
-                  <span className="font-bold block">3. BEACON</span>
-                  <span className="text-[11px] text-[#8899A6]">C2 Outbound Established</span>
-                </div>
+              <div className="p-4 rounded bg-[#050810] border border-dashed border-[#00F0FF]/30 flex flex-wrap items-center justify-around gap-3 text-xs font-mono text-center">
+                {(chapter.lesson?.diagramSteps || [
+                  { step: '1. INGRESS', detail: 'Trojan PDF Dropper', color: 'red' },
+                  { step: '2. EXECUTION', detail: 'PID 3912 Spawned', color: 'amber' },
+                  { step: '3. BEACON', detail: 'C2 Outbound Established', color: 'purple' }
+                ]).map((ds, idx, arr) => {
+                  const colorClasses = {
+                    red: 'border-red-500/40 bg-red-950/40 text-red-400',
+                    amber: 'border-amber-500/40 bg-amber-950/40 text-amber-400',
+                    cyan: 'border-[#00F0FF]/40 bg-[#00F0FF]/10 text-[#00F0FF]',
+                    purple: 'border-purple-500/40 bg-purple-950/40 text-purple-400'
+                  };
+                  return (
+                    <React.Fragment key={ds.step}>
+                      <div className={`p-3 rounded border ${colorClasses[ds.color] || colorClasses.cyan}`}>
+                        <span className="font-bold block">{ds.step}</span>
+                        <span className="text-[11px] text-[#8899A6]">{ds.detail}</span>
+                      </div>
+                      {idx < arr.length - 1 && <span className="text-[#00F0FF] font-bold">→</span>}
+                    </React.Fragment>
+                  );
+                })}
               </div>
             </div>
 
@@ -282,7 +423,7 @@ export default function ChapterRunnerView({ courseSlug, chapterId, onBack, onCom
             )}
 
             <button
-              onClick={() => { sound.click(); setCurrentStep(2); }}
+              onClick={() => { sound.click(); markStepComplete('learn'); setCurrentStep(2); }}
               className="px-6 py-2.5 rounded-lg bg-[#00F0FF] hover:bg-[#00F0FF]/80 text-[#050810] font-mono font-bold text-xs flex items-center gap-2 shadow-[0_0_12px_rgba(0,240,255,0.4)] transition-all ml-auto"
             >
               <span>Proceed to Exercises (Step 2)</span>

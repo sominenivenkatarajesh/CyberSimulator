@@ -198,3 +198,99 @@
   transition: all 0.75s ease-in-out;
 }
 
+/* ========================================================================== */
+/* DYNAMIC INTERFACE THEME ACCENT OVERRIDES                                   */
+/* ========================================================================== */
+:root {
+  --accent-hex: #00F0FF;
+  --accent-rgb: 0, 240, 255;
+}
+
+html[data-accent="green"] {
+  --accent-hex: #00FFA3;
+  --accent-rgb: 0, 255, 163;
+}
+
+html[data-accent="red"] {
+  --accent-hex: #FF3158;
+  --accent-rgb: 255, 49, 88;
+}
+
+html[data-accent="purple"] {
+  --accent-hex: #A855F7;
+  --accent-rgb: 168, 85, 247;
+}
+
+html[data-accent]:not([data-accent="cyan"]) ::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.4);
+}
+html[data-accent]:not([data-accent="cyan"]) ::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-hex);
+}
+
+html[data-accent]:not([data-accent="cyan"]) .text-\[\#00e5ff\],
+html[data-accent]:not([data-accent="cyan"]) .text-\[\#00F0FF\] {
+  color: var(--accent-hex) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00e5ff\],
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00F0FF\] {
+  background-color: var(--accent-hex) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00e5ff\]\/10,
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00F0FF\]\/10 {
+  background-color: rgba(var(--accent-rgb), 0.1) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00e5ff\]\/15,
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00F0FF\]\/15 {
+  background-color: rgba(var(--accent-rgb), 0.15) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00e5ff\]\/20,
+html[data-accent]:not([data-accent="cyan"]) .bg-\[\#00F0FF\]\/20 {
+  background-color: rgba(var(--accent-rgb), 0.2) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00e5ff\],
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00F0FF\] {
+  border-color: var(--accent-hex) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00e5ff\]\/15,
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00F0FF\]\/15 {
+  border-color: rgba(var(--accent-rgb), 0.15) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00e5ff\]\/20,
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00F0FF\]\/20 {
+  border-color: rgba(var(--accent-rgb), 0.2) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00e5ff\]\/25,
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00F0FF\]\/25 {
+  border-color: rgba(var(--accent-rgb), 0.25) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00e5ff\]\/30,
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00F0FF\]\/30 {
+  border-color: rgba(var(--accent-rgb), 0.3) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00e5ff\]\/40,
+html[data-accent]:not([data-accent="cyan"]) .border-\[\#00F0FF\]\/40 {
+  border-color: rgba(var(--accent-rgb), 0.4) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .hover\:text-\[\#00e5ff\]:hover,
+html[data-accent]:not([data-accent="cyan"]) .hover\:text-\[\#00F0FF\]:hover {
+  color: var(--accent-hex) !important;
+}
+
+html[data-accent]:not([data-accent="cyan"]) .hover\:bg-\[\#00e5ff\]:hover,
+html[data-accent]:not([data-accent="cyan"]) .hover\:bg-\[\#00F0FF\]:hover {
+  background-color: var(--accent-hex) !important;
+}
+
+

@@ -8,6 +8,10 @@ from database.connection import init_db, get_db
 from database.indexes import ensure_indexes
 from database.seed.courses import seed_courses
 from database.seed.demo_leaderboard import seed_leaderboard
+from database.seed.academy_data import seed_academy_data
+from database.seed.academy_topics_data import seed_academy_topics
+from database.seed.cyber_courses_catalog import seed_40_courses_and_topics
+from database.seed.course_levels import seed_course_levels
 from app.routes.auth import auth_bp
 from app.routes.profile import profile_bp
 from app.routes.courses import courses_bp
@@ -15,7 +19,14 @@ from app.routes.chapters import chapters_bp
 from app.routes.sessions import sessions_bp
 from app.routes.leaderboard import leaderboard_bp
 from app.routes.stats import stats_bp
+from app.routes.favorites import favorites_bp
+from app.routes.progress import progress_bp
+from app.routes.academy import academy_bp
 from app.routes.health import health_bp
+from app.routes.admin import admin_bp
+from app.routes.contact import contact_bp
+from app.routes.ratings import ratings_bp
+from app.routes.payments import payments_bp
 
 def create_app():
     dist_folder = Path(__file__).resolve().parent.parent.parent / 'frontend' / 'dist'
@@ -24,6 +35,7 @@ def create_app():
     # 1. CORS Configuration limited strictly to frontend origin
     origins = [
         FRONTEND_ORIGIN,
+        'http://localhost', 'http://127.0.0.1',
         'http://localhost:5173', 'http://127.0.0.1:5173',
         'http://localhost:5000', 'http://127.0.0.1:5000',
         'http://localhost:3000', 'http://127.0.0.1:3000'
@@ -36,6 +48,10 @@ def create_app():
         ensure_indexes(db)
         seed_courses()
         seed_leaderboard()
+        seed_academy_data()
+        seed_academy_topics()
+    seed_40_courses_and_topics()
+    seed_course_levels()
 
     # 3. Rate Limiter
     limiter.init_app(app)
@@ -49,8 +65,15 @@ def create_app():
     app.register_blueprint(sessions_bp, url_prefix='/api/sessions')
     app.register_blueprint(stats_bp, url_prefix='/api/me')
     app.register_blueprint(stats_bp, url_prefix='/api', name='stats_direct')
+    app.register_blueprint(favorites_bp, url_prefix='/api')
+    app.register_blueprint(progress_bp, url_prefix='/api')
+    app.register_blueprint(academy_bp, url_prefix='/api/academy')
     app.register_blueprint(leaderboard_bp, url_prefix='/api/leaderboard')
     app.register_blueprint(leaderboard_bp, url_prefix='/api', name='api_me')
+    app.register_blueprint(admin_bp, url_prefix='/api/admin')
+    app.register_blueprint(contact_bp, url_prefix='/api/contact')
+    app.register_blueprint(ratings_bp, url_prefix='/api/ratings')
+    app.register_blueprint(payments_bp, url_prefix='/api/payments')
 
     # 5. Serve Vite Assets & Legacy Redirects
     from flask import redirect
@@ -76,7 +99,6 @@ def create_app():
         @app.route('/dashboard')
         @app.route('/courses')
         @app.route('/simulators')
-        @app.route('/threat-map')
         @app.route('/detection-lab')
         @app.route('/profile')
         @app.route('/leaderboard')

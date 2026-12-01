@@ -3,7 +3,6 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Terminal, 
-  Globe, 
   HelpCircle, 
   GraduationCap, 
   BarChart3, 
@@ -11,11 +10,18 @@ import {
   User, 
   LogOut,
   ShieldAlert,
+  ShieldCheck,
   Menu,
   X,
   Volume2,
   VolumeX,
-  Bell
+  Bell,
+  Mail,
+  Users,
+  MessageSquare,
+  Star,
+  History,
+  BookOpen
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import SandboxBadge from '../../shared/SandboxBadge';
@@ -41,16 +47,39 @@ export default function AppShell() {
     navigate('/login');
   };
 
-  const navItems = [
+  const isAdmin = user?.role === 'admin';
+
+  const learnerNavItems = [
     { path: '/dashboard', label: 'Overview', icon: LayoutDashboard },
     { path: '/simulators', label: 'Simulations', icon: Terminal, badge: '6 LABS', badgeColor: 'text-[#00e5ff] bg-[#00e5ff]/10 border-[#00e5ff]/30' },
-    { path: '/threat-map', label: 'Threat Map', icon: Globe },
     { path: '/detection-lab', label: 'Detection Lab', icon: HelpCircle, badge: 'QUIZ', badgeColor: 'text-amber-400 bg-amber-400/10 border-amber-400/30' },
     { path: '/courses', label: 'Learning Path', icon: GraduationCap },
     { path: '/leaderboard', label: 'Reports', icon: BarChart3 },
+    { path: '/contact', label: 'Contact Us', icon: Mail },
     { path: '/settings', label: 'Settings', icon: Settings },
     { path: '/profile', label: 'Profile', icon: User, badge: 'ID', badgeColor: 'text-[#00ff9c] bg-[#00ff9c]/10 border-[#00ff9c]/30' },
   ];
+
+  const adminPrimaryNavItems = [
+    { path: '/admin', end: true, label: 'Overview', icon: ShieldCheck, badge: 'ADMIN', badgeColor: 'text-purple-400 bg-purple-400/10 border-purple-400/30' },
+    { path: '/admin/users', label: 'Users', icon: Users },
+    { path: '/admin/feedback', label: 'Feedback & Contact', icon: MessageSquare },
+    { path: '/admin/ratings', label: 'Ratings', icon: Star },
+    { path: '/admin/audit-log', label: 'Audit Log', icon: History },
+    { path: '/admin/content', label: 'Content Summary', icon: BookOpen },
+    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/settings', label: 'Settings', icon: Settings },
+  ];
+
+  const adminSecondaryLearnerItems = [
+    { path: '/simulators', label: 'Simulations', icon: Terminal },
+    { path: '/detection-lab', label: 'Detection Lab', icon: HelpCircle },
+    { path: '/courses', label: 'Learning Path', icon: GraduationCap },
+    { path: '/leaderboard', label: 'Reports', icon: BarChart3 },
+    { path: '/contact', label: 'Contact Us', icon: Mail },
+  ];
+
+  const navItems = isAdmin ? adminPrimaryNavItems : learnerNavItems;
 
   const displayName = user?.fullname || user?.username || 'Operator';
   const displayHandle = user?.username ? `@${user.username}` : '@operator';
@@ -60,11 +89,11 @@ export default function AppShell() {
     const pathname = location.pathname;
     if (pathname.includes('/courses')) return 'LEARNING CURRICULUM';
     if (pathname.includes('/simulators')) return 'ATTACK SIMULATORS';
-    if (pathname.includes('/threat-map')) return 'GLOBAL THREAT MAP';
     if (pathname.includes('/detection-lab')) return 'DETECTION LAB';
     if (pathname.includes('/profile')) return 'OPERATOR PROFILE';
     if (pathname.includes('/leaderboard')) return 'GLOBAL RANKINGS';
     if (pathname.includes('/settings')) return 'SYSTEM PREFERENCES';
+    if (pathname.includes('/admin')) return 'ADMIN CONSOLE';
     return 'MISSION COMMAND';
   };
 
@@ -77,9 +106,13 @@ export default function AppShell() {
         aria-label="Main Navigation"
         className="w-64 fixed top-0 bottom-0 left-0 bg-[#070C18] border-r border-[#00e5ff]/20 z-30 hidden md:flex flex-col justify-between select-none shadow-[2px_0_20px_rgba(0,0,0,0.6)]"
       >
-        <div>
+        <div className="flex-1 overflow-y-auto">
           {/* Brand Header */}
-          <div className="h-16 px-6 flex items-center gap-3 border-b border-[#00e5ff]/15">
+          <button
+            type="button"
+            onClick={() => { sound.click(); navigate(isAdmin ? '/admin' : '/dashboard'); }}
+            className="w-full h-16 px-6 flex items-center gap-3 border-b border-[#00e5ff]/15 text-left hover:bg-white/[0.02] transition"
+          >
             <div className="w-8 h-8 rounded bg-[#00e5ff]/10 border border-[#00e5ff]/40 flex items-center justify-center text-[#00e5ff] shadow-[0_0_12px_rgba(0,229,255,0.3)] shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
@@ -91,7 +124,7 @@ export default function AppShell() {
                 SIMULATOR LAB
               </p>
             </div>
-          </div>
+          </button>
 
           {/* Navigation Links */}
           <nav className="p-3 space-y-1">
@@ -101,6 +134,7 @@ export default function AppShell() {
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  end={item.end}
                   onClick={() => sound.click()}
                   className={({ isActive }) =>
                     `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs transition-all duration-150 ${
@@ -122,6 +156,36 @@ export default function AppShell() {
                 </NavLink>
               );
             })}
+
+            {isAdmin && (
+              <>
+                <div className="pt-3 pb-1 px-2 flex items-center gap-2">
+                  <div className="h-px flex-1 bg-white/10" />
+                  <span className="text-[9px] uppercase tracking-wider text-[#8899A6]">Learner View (Testing)</span>
+                  <div className="h-px flex-1 bg-white/10" />
+                </div>
+                {adminSecondaryLearnerItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => sound.click()}
+                      className={({ isActive }) =>
+                        `w-full flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs transition-all duration-150 ${
+                          isActive
+                            ? 'bg-[#00e5ff]/15 text-[#00e5ff] border border-[#00e5ff]/40 font-semibold'
+                            : 'text-[#8899A6]/80 hover:text-white hover:bg-[#0A121E]/60 border border-transparent'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </>
+            )}
           </nav>
         </div>
 
@@ -171,13 +235,14 @@ export default function AppShell() {
                 </button>
               </div>
 
-              <nav className="space-y-1">
+              <nav className="space-y-1 overflow-y-auto max-h-[calc(100vh-12rem)]">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <NavLink
                       key={item.path}
                       to={item.path}
+                      end={item.end}
                       onClick={() => { sound.click(); setMobileDrawerOpen(false); }}
                       className={({ isActive }) =>
                         `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs ${
@@ -195,6 +260,33 @@ export default function AppShell() {
                     </NavLink>
                   );
                 })}
+                {isAdmin && (
+                  <>
+                    <div className="pt-3 pb-1 px-2 text-[9px] uppercase tracking-wider text-[#8899A6]">
+                      Learner View (Testing)
+                    </div>
+                    {adminSecondaryLearnerItems.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.path}
+                          to={item.path}
+                          onClick={() => { sound.click(); setMobileDrawerOpen(false); }}
+                          className={({ isActive }) =>
+                            `w-full flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs ${
+                              isActive
+                                ? 'bg-[#00e5ff]/20 text-[#00e5ff] font-bold border border-[#00e5ff]/40'
+                                : 'text-[#8899A6]/80 hover:text-white'
+                            }`
+                          }
+                        >
+                          <Icon className="w-4 h-4" />
+                          <span>{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </>
+                )}
               </nav>
             </div>
 

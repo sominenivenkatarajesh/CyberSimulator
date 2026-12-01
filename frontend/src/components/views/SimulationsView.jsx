@@ -1,9 +1,54 @@
-import React from 'react';
-import { Terminal, Shield, AlertTriangle, Bug, Wifi, Zap } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Terminal, Shield, AlertTriangle, Bug, Wifi, Zap, Heart } from 'lucide-react';
 import SafetyBadge from '../SafetyBadge';
 import { sound } from '../../utils/sound';
 
 export default function SimulationsView({ onLaunchScenario }) {
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [ratingMap, setRatingMap] = useState({});
+
+  useEffect(() => {
+    fetch('/api/me/favorites')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.favoritesSimulators)) {
+          setFavoriteIds(data.favoritesSimulators);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/ratings/summary?targetType=simulator')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.summaries) setRatingMap(data.summaries);
+      })
+      .catch(() => {});
+  }, []);
+
+  const toggleFavorite = async (e, labId) => {
+    e.stopPropagation();
+    sound.click();
+    const prev = favoriteIds;
+    const isFav = prev.includes(labId);
+    const optimistic = isFav ? prev.filter((id) => id !== labId) : [...prev, labId];
+    setFavoriteIds(optimistic);
+
+    try {
+      const res = await fetch('/api/favorites/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'simulator', itemId: labId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFavoriteIds(prev);
+      } else if (Array.isArray(data.favoritesSimulators)) {
+        setFavoriteIds(data.favoritesSimulators);
+      }
+    } catch {
+      setFavoriteIds(prev);
+    }
+  };
   const labs = [
     {
       id: 'trojan',
@@ -88,7 +133,26 @@ export default function SimulationsView({ onLaunchScenario }) {
                   <div className={`p-2.5 rounded-lg bg-[#070C18] border border-white/5 ${lab.color}`}>
                     <Icon className="w-5 h-5" />
                   </div>
-                  <span className="text-[10px] font-mono text-[#8899A6]">{lab.time}</span>
+                  <div className="flex items-center gap-2">
+                    {ratingMap[lab.id] && (
+                      <span className="text-[10px] font-mono text-amber-400 font-semibold">
+                        ★ {ratingMap[lab.id].ratingAvg.toFixed(1)} ({ratingMap[lab.id].ratingCount})
+                      </span>
+                    )}
+                    <span className="text-[10px] font-mono text-[#8899A6]">{lab.time}</span>
+                    <button
+                      type="button"
+                      aria-label={favoriteIds.includes(lab.id) ? `Remove ${lab.title} from favorites` : `Add ${lab.title} to favorites`}
+                      onClick={(e) => toggleFavorite(e, lab.id)}
+                      className="p-1.5 rounded-lg bg-[#070C18] border border-white/10 hover:border-red-400/50 transition-colors"
+                    >
+                      <Heart
+                        className={`w-4 h-4 transition-colors ${
+                          favoriteIds.includes(lab.id) ? 'text-red-500 fill-red-500' : 'text-[#8899A6] hover:text-red-400'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
                 <h3 className="text-sm font-orbitron font-bold text-white leading-tight">
                   {lab.title}
