@@ -21,7 +21,8 @@ import {
   MessageSquare,
   Star,
   History,
-  BookOpen
+  BookOpen,
+  Receipt
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import SandboxBadge from '../../shared/SandboxBadge';
@@ -54,6 +55,7 @@ export default function AppShell() {
     { path: '/simulators', label: 'Simulations', icon: Terminal, badge: '6 LABS', badgeColor: 'text-[#00e5ff] bg-[#00e5ff]/10 border-[#00e5ff]/30' },
     { path: '/detection-lab', label: 'Detection Lab', icon: HelpCircle, badge: 'QUIZ', badgeColor: 'text-amber-400 bg-amber-400/10 border-amber-400/30' },
     { path: '/courses', label: 'Learning Path', icon: GraduationCap },
+    { path: '/payments', label: 'Payments', icon: Receipt },
     { path: '/leaderboard', label: 'Reports', icon: BarChart3 },
     { path: '/contact', label: 'Contact Us', icon: Mail },
     { path: '/settings', label: 'Settings', icon: Settings },
@@ -67,6 +69,7 @@ export default function AppShell() {
     { path: '/admin/ratings', label: 'Ratings', icon: Star },
     { path: '/admin/audit-log', label: 'Audit Log', icon: History },
     { path: '/admin/content', label: 'Content Summary', icon: BookOpen },
+    { path: '/admin/payments', label: 'Payments', icon: Receipt },
     { path: '/profile', label: 'Profile', icon: User },
     { path: '/settings', label: 'Settings', icon: Settings },
   ];
@@ -75,6 +78,7 @@ export default function AppShell() {
     { path: '/simulators', label: 'Simulations', icon: Terminal },
     { path: '/detection-lab', label: 'Detection Lab', icon: HelpCircle },
     { path: '/courses', label: 'Learning Path', icon: GraduationCap },
+    { path: '/payments', label: 'Payments', icon: Receipt },
     { path: '/leaderboard', label: 'Reports', icon: BarChart3 },
     { path: '/contact', label: 'Contact Us', icon: Mail },
   ];

@@ -15,6 +15,7 @@ import ChapterRunnerPage from './pages/dashboard/ChapterRunnerPage';
 import SimulatorsCatalogPage from './pages/dashboard/SimulatorsCatalogPage';
 import DetectionLabPage from './pages/dashboard/DetectionLabPage';
 import ProfilePage from './pages/dashboard/ProfilePage';
+import PaymentHistoryPage from './pages/dashboard/PaymentHistoryPage';
 import LeaderboardPage from './pages/dashboard/LeaderboardPage';
 import SettingsPage from './pages/dashboard/SettingsPage';
 import SimLabRunnerPage from './pages/simulators/SimLabRunnerPage';
@@ -28,6 +29,7 @@ import AdminFeedbackPage from './pages/admin/AdminFeedbackPage';
 import AdminRatingsPage from './pages/admin/AdminRatingsPage';
 import AdminAuditLogPage from './pages/admin/AdminAuditLogPage';
 import AdminContentPage from './pages/admin/AdminContentPage';
+import AdminPaymentsPage from './pages/admin/AdminPaymentsPage';
 import ContactPage from './pages/public/ContactPage';
 
 function ProtectedRoute({ children }) {
@@ -105,6 +107,7 @@ export default function App() {
             <Route path="simulators" element={<SimulatorsCatalogPage />} />
             <Route path="detection-lab" element={<DetectionLabPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="payments" element={<PaymentHistoryPage />} />
             <Route path="leaderboard" element={<LeaderboardPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="ransomware-academy" element={<Navigate to="/courses/ransomware" replace />} />
@@ -120,6 +123,7 @@ export default function App() {
               <Route path="ratings" element={<AdminRatingsPage />} />
               <Route path="audit-log" element={<AdminAuditLogPage />} />
               <Route path="content" element={<AdminContentPage />} />
+              <Route path="payments" element={<AdminPaymentsPage />} />
             </Route>
           </Route>
 

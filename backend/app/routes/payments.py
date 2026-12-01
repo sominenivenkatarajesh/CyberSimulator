@@ -379,12 +379,48 @@ def razorpay_webhook():
 
     payload = json.loads(raw_body.decode('utf-8') or '{}')
     event = payload.get('event')
-    if event not in ('payment.captured', 'order.paid'):
+    if event not in ('payment.captured', 'order.paid', 'payment.failed'):
         return jsonify({'success': True, 'ignored': event})
 
     entity = payload.get('payload', {}).get('payment', {}).get('entity', {})
     payment_id = entity.get('id')
     order_id = entity.get('order_id')
+
+    if event == 'payment.failed':
+        if not order_id:
+            return jsonify({'success': False, 'error': 'Missing order_id in failed webhook.'}), 400
+        failure_reason = entity.get('error_description') or entity.get('error_reason') or 'Payment failed'
+        now_iso = datetime.datetime.utcnow().isoformat()
+        db = get_db()
+        if db is not None:
+            existing = db.payments.find_one({'orderId': order_id})
+            if existing and existing.get('status') == 'paid':
+                return jsonify({'success': True, 'ignored': 'already_paid'})
+            if existing and existing.get('status') == 'failed' and existing.get('razorpayPaymentId') == payment_id:
+                return jsonify({'success': True, 'duplicate': True})
+            db.payments.update_one(
+                {'orderId': order_id},
+                {'$set': {
+                    'razorpayPaymentId': payment_id,
+                    'status': 'failed',
+                    'failureReason': failure_reason,
+                    'updatedAt': now_iso,
+                }}
+            )
+        else:
+            payments_list = get_in_memory_store().setdefault('payments', [])
+            rec = next((p for p in payments_list if p.get('orderId') == order_id), None)
+            if rec:
+                if rec.get('status') == 'paid':
+                    return jsonify({'success': True, 'ignored': 'already_paid'})
+                if rec.get('status') == 'failed' and rec.get('razorpayPaymentId') == payment_id:
+                    return jsonify({'success': True, 'duplicate': True})
+                rec['razorpayPaymentId'] = payment_id
+                rec['status'] = 'failed'
+                rec['failureReason'] = failure_reason
+                rec['updatedAt'] = now_iso
+        return jsonify({'success': True, 'status': 'failed'})
+
     notes = entity.get('notes') or {}
     username = notes.get('username')
     course_slug = _norm_slug(notes.get('courseSlug') or '')
@@ -437,6 +473,13 @@ def get_payment_history():
         ]
     else:
         store = get_in_memory_store()
-        purchases = [p for p in store.get('purchases', []) if p.get('username') == username]
-        payments = [p for p in store.get('payments', []) if p.get('username') == username]
+        purchases = [dict(p) for p in store.get('purchases', []) if p.get('username') == username]
+        payments = [dict(p) for p in store.get('payments', []) if p.get('username') == username]
+        payments.sort(key=lambda x: x.get('createdAt') or '', reverse=True)
+
+    for p in purchases:
+        p['courseTitle'] = ALL_40_METADATA.get(p.get('courseSlug'), {}).get('title', p.get('courseSlug'))
+    for pay in payments:
+        pay['courseTitle'] = ALL_40_METADATA.get(pay.get('courseSlug'), {}).get('title', pay.get('courseSlug'))
+
     return jsonify({'success': True, 'purchases': purchases, 'payments': payments})

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { ShieldCheck, LayoutDashboard, Users, MessageSquare, Star, History, BookOpen } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, Users, MessageSquare, Star, History, BookOpen, Receipt } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export function adminAuthHeaders(isJson = false) {
@@ -20,6 +20,7 @@ export default function AdminLayout() {
     { to: '/admin/ratings', label: 'Ratings', icon: Star },
     { to: '/admin/audit-log', label: 'Audit Log', icon: History },
     { to: '/admin/content', label: 'Content Summary', icon: BookOpen },
+    { to: '/admin/payments', label: 'Payments', icon: Receipt },
   ];
 
   return (

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Crosshair, ShieldCheck, Award, CheckCircle2, ChevronRight, RotateCcw, BookOpen, ArrowLeft, Lock, AlertTriangle, CreditCard
+  Crosshair, ShieldCheck, Award, CheckCircle2, ChevronRight, RotateCcw, BookOpen, ArrowLeft, Lock, AlertTriangle, CreditCard, Loader2, XCircle, Receipt
 } from 'lucide-react';
 import SandboxBadge from '../../shared/SandboxBadge';
 import RatingSection from '../../components/shared/RatingSection';
@@ -29,6 +29,7 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
   const [accessLevels, setAccessLevels] = useState({});
   const [payMsg, setPayMsg] = useState({ type: '', text: '' });
   const [payingLevel, setPayingLevel] = useState(null);
+  const [paymentModal, setPaymentModal] = useState(null);
   const [allSixCompleted, setAllSixCompleted] = useState(false);
   const [selectedMode, setSelectedMode] = useState(null);
   const [selectedLevel, setSelectedLevel] = useState(null);
@@ -105,6 +106,15 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
   const handlePurchaseOrRenew = async (lvl) => {
     setPayingLevel(lvl);
     setPayMsg({ type: '', text: '' });
+    const expectedPrice = accessLevels[lvl]?.priceInr || 199;
+    setPaymentModal({
+      status: 'processing',
+      level: lvl,
+      amountInr: expectedPrice,
+      courseTitle: metadata?.title || academyId,
+      message: 'Creating secure Razorpay order...',
+    });
+
     try {
       const res = await fetch('/api/payments/create-order', {
         method: 'POST',
@@ -114,12 +124,29 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
       });
       const orderData = await res.json();
       if (!res.ok || !orderData.success) {
-        setPayMsg({ type: 'err', text: orderData.error || 'Unable to initiate checkout.' });
+        const errText = orderData.error || 'Unable to initiate checkout.';
+        setPayMsg({ type: 'err', text: errText });
+        setPaymentModal({
+          status: 'failed',
+          level: lvl,
+          amountInr: expectedPrice,
+          courseTitle: metadata?.title || academyId,
+          message: errText,
+        });
         setPayingLevel(null);
         return;
       }
 
       const verifyOnServer = async (rzpPayload) => {
+        setPaymentModal({
+          status: 'processing',
+          level: lvl,
+          amountInr: orderData.amountInr || expectedPrice,
+          courseTitle: orderData.courseTitle || metadata?.title || academyId,
+          orderId: orderData.orderId,
+          paymentId: rzpPayload.razorpay_payment_id,
+          message: 'Verifying payment signature with server...',
+        });
         const vRes = await fetch('/api/payments/verify', {
           method: 'POST',
           headers: authHeaders(true),
@@ -129,9 +156,30 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
         const vData = await vRes.json();
         if (vRes.ok && vData.success) {
           setAccessLevels(vData.levels || {});
-          setPayMsg({ type: 'ok', text: vData.message || `Unlocked ${lvl} for 120 days.` });
+          const okText = vData.message || `Unlocked ${lvl} for 120 days.`;
+          setPayMsg({ type: 'ok', text: okText });
+          setPaymentModal({
+            status: 'success',
+            level: lvl,
+            amountInr: orderData.amountInr || expectedPrice,
+            courseTitle: orderData.courseTitle || metadata?.title || academyId,
+            orderId: orderData.orderId,
+            paymentId: rzpPayload.razorpay_payment_id,
+            expiryDate: vData.levels?.[lvl]?.expiryDate || null,
+            message: okText,
+          });
         } else {
-          setPayMsg({ type: 'err', text: vData.error || 'Payment verification failed.' });
+          const errText = vData.error || 'Payment verification failed.';
+          setPayMsg({ type: 'err', text: errText });
+          setPaymentModal({
+            status: 'failed',
+            level: lvl,
+            amountInr: orderData.amountInr || expectedPrice,
+            courseTitle: orderData.courseTitle || metadata?.title || academyId,
+            orderId: orderData.orderId,
+            paymentId: rzpPayload.razorpay_payment_id,
+            message: errText,
+          });
         }
         setPayingLevel(null);
       };
@@ -146,7 +194,16 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
       }
 
       if (!window.Razorpay) {
-        setPayMsg({ type: 'err', text: 'Razorpay Checkout SDK failed to load.' });
+        const errText = 'Razorpay Checkout SDK failed to load.';
+        setPayMsg({ type: 'err', text: errText });
+        setPaymentModal({
+          status: 'failed',
+          level: lvl,
+          amountInr: orderData.amountInr || expectedPrice,
+          courseTitle: orderData.courseTitle || metadata?.title || academyId,
+          orderId: orderData.orderId,
+          message: errText,
+        });
         setPayingLevel(null);
         return;
       }
@@ -159,12 +216,38 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
         description: `${orderData.courseTitle} — ${lvl.toUpperCase()} (120 Days)`,
         order_id: orderData.orderId,
         handler: (response) => verifyOnServer(response),
-        modal: { ondismiss: () => setPayingLevel(null) },
+        modal: {
+          ondismiss: () => {
+            setPayingLevel(null);
+            setPaymentModal((prev) => (prev?.status === 'processing' ? null : prev));
+          },
+        },
         theme: { color: '#00e5ff' },
+      });
+      rzp.on('payment.failed', (resp) => {
+        const reason = resp?.error?.description || resp?.error?.reason || 'Payment was declined or cancelled.';
+        setPayMsg({ type: 'err', text: reason });
+        setPaymentModal({
+          status: 'failed',
+          level: lvl,
+          amountInr: orderData.amountInr || expectedPrice,
+          courseTitle: orderData.courseTitle || metadata?.title || academyId,
+          orderId: orderData.orderId,
+          paymentId: resp?.error?.metadata?.payment_id || null,
+          message: reason,
+        });
+        setPayingLevel(null);
       });
       rzp.open();
     } catch (err) {
       setPayMsg({ type: 'err', text: 'Network error during payment.' });
+      setPaymentModal({
+        status: 'failed',
+        level: lvl,
+        amountInr: expectedPrice,
+        courseTitle: metadata?.title || academyId,
+        message: 'Network error during payment. Please check your connection and try again.',
+      });
       setPayingLevel(null);
     }
   };
@@ -455,6 +538,134 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
       )}
 
       <RatingSection targetType="course" targetId={academyId} title="Course Ratings & Reviews" />
+
+      {paymentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0B1221] p-6 shadow-2xl space-y-5">
+            {paymentModal.status === 'processing' && (
+              <div className="text-center space-y-4 py-4">
+                <div className="w-14 h-14 mx-auto rounded-full bg-[#00e5ff]/10 border border-[#00e5ff]/40 flex items-center justify-center">
+                  <Loader2 className="w-7 h-7 text-[#00e5ff] animate-spin" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Processing Payment</h3>
+                  <p className="text-xs text-[#8899A6] mt-1">{paymentModal.message}</p>
+                </div>
+                <div className="rounded-lg bg-[#070B14] border border-white/10 p-3 text-xs text-left space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Course</span>
+                    <span className="text-white font-semibold truncate ml-2">{paymentModal.courseTitle}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Level</span>
+                    <span className="text-[#00e5ff] uppercase">{paymentModal.level}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Amount</span>
+                    <span className="text-white font-bold">₹{paymentModal.amountInr} INR</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {paymentModal.status === 'success' && (
+              <div className="text-center space-y-4">
+                <div className="w-14 h-14 mx-auto rounded-full bg-[#00ff9c]/10 border border-[#00ff9c]/40 flex items-center justify-center">
+                  <CheckCircle2 className="w-8 h-8 text-[#00ff9c]" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-[#00ff9c]">Payment Successful</h3>
+                  <p className="text-xs text-[#8899A6] mt-1">{paymentModal.message}</p>
+                </div>
+                <div className="rounded-lg bg-[#070B14] border border-white/10 p-3 text-xs text-left space-y-1.5 font-mono">
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Course</span>
+                    <span className="text-white truncate ml-2">{paymentModal.courseTitle}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Level</span>
+                    <span className="text-[#00ff9c] uppercase">{paymentModal.level} (120 Days)</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Amount Paid</span>
+                    <span className="text-white font-bold">₹{paymentModal.amountInr} INR</span>
+                  </div>
+                  {paymentModal.orderId && (
+                    <div className="flex justify-between">
+                      <span className="text-[#8899A6]">Order ID</span>
+                      <span className="text-white truncate ml-2">{paymentModal.orderId}</span>
+                    </div>
+                  )}
+                  {paymentModal.paymentId && (
+                    <div className="flex justify-between">
+                      <span className="text-[#8899A6]">Payment ID</span>
+                      <span className="text-white truncate ml-2">{paymentModal.paymentId}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2.5 pt-1">
+                  <button
+                    onClick={() => setPaymentModal(null)}
+                    className="flex-1 py-2.5 rounded-lg bg-[#00ff9c] text-[#050810] text-xs font-bold hover:brightness-110 transition"
+                  >
+                    Start Learning
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPaymentModal(null);
+                      navigate('/payments');
+                    }}
+                    className="px-3.5 py-2.5 rounded-lg border border-white/15 bg-[#070B14] text-xs text-white hover:border-[#00e5ff] flex items-center gap-1.5"
+                  >
+                    <Receipt className="w-3.5 h-3.5 text-[#00e5ff]" />
+                    History
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {paymentModal.status === 'failed' && (
+              <div className="text-center space-y-4">
+                <div className="w-14 h-14 mx-auto rounded-full bg-rose-500/10 border border-rose-500/40 flex items-center justify-center">
+                  <XCircle className="w-8 h-8 text-rose-400" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-rose-400">Payment Failed</h3>
+                  <p className="text-xs text-[#8899A6] mt-1">{paymentModal.message}</p>
+                </div>
+                <div className="rounded-lg bg-[#070B14] border border-white/10 p-3 text-xs text-left space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Course</span>
+                    <span className="text-white truncate ml-2">{paymentModal.courseTitle}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Level</span>
+                    <span className="text-amber-300 uppercase">{paymentModal.level}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8899A6]">Amount</span>
+                    <span className="text-white font-bold">₹{paymentModal.amountInr} INR</span>
+                  </div>
+                </div>
+                <div className="flex gap-2.5 pt-1">
+                  <button
+                    onClick={() => handlePurchaseOrRenew(paymentModal.level)}
+                    className="flex-1 py-2.5 rounded-lg bg-[#00e5ff] text-[#050810] text-xs font-bold hover:brightness-110 transition"
+                  >
+                    Retry Payment
+                  </button>
+                  <button
+                    onClick={() => setPaymentModal(null)}
+                    className="px-4 py-2.5 rounded-lg border border-white/15 bg-[#070B14] text-xs text-[#8899A6] hover:text-white"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

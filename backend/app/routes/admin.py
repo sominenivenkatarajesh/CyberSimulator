@@ -943,3 +943,50 @@ def admin_update_pricing():
         reason=f'Set price to INR {price_inr}'
     )
     return jsonify({'success': True, 'courseSlug': course_slug, 'level': level, 'priceInr': price_inr})
+
+
+@admin_bp.route('/payments', methods=['GET'])
+@require_admin
+def admin_get_payments():
+    status_filter = (request.args.get('status') or '').strip().lower()
+    search = (request.args.get('search') or '').strip().lower()
+    db = get_db()
+    if db is not None:
+        docs = [
+            {k: v for k, v in d.items() if k != '_id'}
+            for d in db.payments.find({}).sort('createdAt', -1)
+        ]
+    else:
+        docs = [dict(d) for d in get_in_memory_store().get('payments', [])]
+        docs.sort(key=lambda x: x.get('createdAt') or '', reverse=True)
+
+    total_revenue_inr = sum(
+        int(d.get('amountPaise', 0)) // 100
+        for d in docs
+        if d.get('status') == 'paid'
+    )
+    summary = {
+        'totalTransactions': len(docs),
+        'paidCount': sum(1 for d in docs if d.get('status') == 'paid'),
+        'failedCount': sum(1 for d in docs if d.get('status') == 'failed'),
+        'createdCount': sum(1 for d in docs if d.get('status') == 'created'),
+        'totalRevenueInr': total_revenue_inr,
+    }
+
+    filtered = []
+    for d in docs:
+        if status_filter and (d.get('status') or '').lower() != status_filter:
+            continue
+        if search:
+            haystack = ' '.join([
+                str(d.get('username') or ''),
+                str(d.get('orderId') or ''),
+                str(d.get('razorpayPaymentId') or ''),
+                str(d.get('courseSlug') or ''),
+                str(d.get('level') or ''),
+            ]).lower()
+            if search not in haystack:
+                continue
+        filtered.append(d)
+
+    return jsonify({'success': True, 'payments': filtered, 'summary': summary})

@@ -74,6 +74,7 @@ def create_app():
     app.register_blueprint(contact_bp, url_prefix='/api/contact')
     app.register_blueprint(ratings_bp, url_prefix='/api/ratings')
     app.register_blueprint(payments_bp, url_prefix='/api/payments')
+    app.register_blueprint(payments_bp, url_prefix='/api/payment', name='payment_singular')
 
     # 5. Serve Vite Assets & Legacy Redirects
     from flask import redirect
