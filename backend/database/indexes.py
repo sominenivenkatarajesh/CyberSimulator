@@ -22,7 +22,15 @@ def ensure_indexes(db):
         db.course_levels.create_index([('courseSlug', pymongo.ASCENDING), ('level', pymongo.ASCENDING)], unique=True)
         db.purchases.create_index([('username', pymongo.ASCENDING), ('courseSlug', pymongo.ASCENDING), ('level', pymongo.ASCENDING)], unique=True)
         db.payments.create_index([('orderId', pymongo.ASCENDING)], unique=True)
-        db.payments.create_index([('razorpayPaymentId', pymongo.ASCENDING)], unique=True, sparse=True)
+        existing_pay_indexes = db.payments.index_information()
+        rzp_idx = existing_pay_indexes.get('razorpayPaymentId_1')
+        if rzp_idx and 'partialFilterExpression' not in rzp_idx:
+            db.payments.drop_index('razorpayPaymentId_1')
+        db.payments.create_index(
+            [('razorpayPaymentId', pymongo.ASCENDING)],
+            unique=True,
+            partialFilterExpression={'razorpayPaymentId': {'$type': 'string'}}
+        )
         db.contact_messages.create_index([('status', pymongo.ASCENDING), ('createdAt', pymongo.DESCENDING)])
         db.ratings.create_index([('targetType', pymongo.ASCENDING), ('targetId', pymongo.ASCENDING), ('username', pymongo.ASCENDING)], unique=True)
         db.ratings.create_index([('hidden', pymongo.ASCENDING), ('createdAt', pymongo.DESCENDING)])

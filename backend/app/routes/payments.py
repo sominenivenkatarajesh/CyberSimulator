@@ -3,7 +3,9 @@ import datetime
 import hashlib
 import hmac
 import json
+import logging
 import secrets
+import urllib.error
 import urllib.request
 from flask import Blueprint, jsonify, request
 from app.config import (
@@ -18,6 +20,7 @@ from database.seed.course_levels import DEFAULT_LEVEL_PRICES, ACCESS_DAYS
 from database.seed.cyber_courses_catalog import ALL_40_METADATA
 
 payments_bp = Blueprint('payments', __name__)
+logger = logging.getLogger(__name__)
 VALID_LEVELS = ('beginner', 'intermediate', 'advanced')
 
 
@@ -190,7 +193,7 @@ def _create_razorpay_order(amount_paise, receipt, notes):
     auth_raw = f"{RAZORPAY_KEY_ID}:{RAZORPAY_KEY_SECRET}".encode('utf-8')
     auth_b64 = base64.b64encode(auth_raw).decode('ascii')
     body = json.dumps({
-        'amount': amount_paise,
+        'amount': int(amount_paise),
         'currency': 'INR',
         'receipt': receipt[:40],
         'notes': notes,
@@ -204,8 +207,20 @@ def _create_razorpay_order(amount_paise, receipt, notes):
         },
         method='POST',
     )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        return json.loads(resp.read().decode('utf-8'))
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+    except urllib.error.HTTPError as e:
+        err_body = ''
+        try:
+            err_body = e.read().decode('utf-8', errors='replace')
+        except Exception:
+            pass
+        logger.error('Razorpay orders API HTTP %s: %s', e.code, err_body)
+        raise RuntimeError(f'Razorpay API HTTP {e.code}') from e
+    except Exception as e:
+        logger.exception('Razorpay orders API request failed: %s', type(e).__name__)
+        raise
 
 
 def _verify_razorpay_signature(order_id, payment_id, signature, secret):
@@ -250,11 +265,13 @@ def create_payment_order():
 
     if RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
         try:
-            rzp_order = _create_razorpay_order(amount_paise, f"rcpt_{slug[:12]}_{level[:3]}_{secrets.token_hex(3)}", notes)
+            receipt = f"rcpt_{slug[:12]}_{level[:3]}_{secrets.token_hex(4)}"
+            rzp_order = _create_razorpay_order(amount_paise, receipt, notes)
             order_id = rzp_order['id']
             key_id = RAZORPAY_KEY_ID
             is_demo = False
         except Exception as e:
+            logger.exception('create_payment_order failed for user=%s course=%s level=%s', username, slug, level)
             return jsonify({'success': False, 'error': f'Razorpay order creation failed: {str(e)}'}), 502
     elif ALLOW_DEMO_PAYMENTS:
         order_id = f"order_demo_{secrets.token_hex(6)}"
@@ -268,7 +285,6 @@ def create_payment_order():
 
     payment_doc = {
         'orderId': order_id,
-        'razorpayPaymentId': None,
         'username': username,
         'courseSlug': slug,
         'level': level,
@@ -278,13 +294,18 @@ def create_payment_order():
         'status': 'created',
         'isDemo': is_demo,
         'createdAt': now_iso,
-        'verifiedAt': None,
     }
     db = get_db()
     if db is not None:
-        db.payments.insert_one(dict(payment_doc))
+        try:
+            db.payments.insert_one(dict(payment_doc))
+        except Exception as e:
+            logger.exception('MongoDB insert_one failed for orderId=%s user=%s', order_id, username)
+            return jsonify({'success': False, 'error': 'Unable to record payment order in database.'}), 500
     else:
         get_in_memory_store().setdefault('payments', []).append(payment_doc)
+
+    logger.info('Created Razorpay orderId=%s user=%s course=%s level=%s amountPaise=%s', order_id, username, slug, level, amount_paise)
 
     return jsonify({
         'success': True,
@@ -331,32 +352,40 @@ def verify_payment():
     if not order_rec:
         return jsonify({'success': False, 'error': 'Order not found for this user.'}), 404
 
+    if int(order_rec.get('amountPaise') or 0) <= 0 or (order_rec.get('currency') or 'INR') != 'INR':
+        return jsonify({'success': False, 'error': 'Invalid order amount or currency.'}), 400
+
     if order_rec.get('isDemo') and ALLOW_DEMO_PAYMENTS:
         sig_ok = bool(signature == 'demo_verified')
     else:
         sig_ok = _verify_razorpay_signature(order_id, payment_id, signature, RAZORPAY_KEY_SECRET)
 
     if not sig_ok:
+        logger.warning('Invalid Razorpay signature for orderId=%s user=%s', order_id, username)
         return jsonify({'success': False, 'error': 'Invalid Razorpay payment signature.'}), 400
 
     now_iso = datetime.datetime.utcnow().isoformat()
-    if db is not None:
-        db.payments.update_one(
-            {'orderId': order_id},
-            {'$set': {'razorpayPaymentId': payment_id, 'status': 'paid', 'verifiedAt': now_iso}}
-        )
-    else:
-        order_rec['razorpayPaymentId'] = payment_id
-        order_rec['status'] = 'paid'
-        order_rec['verifiedAt'] = now_iso
+    try:
+        if db is not None:
+            db.payments.update_one(
+                {'orderId': order_id},
+                {'$set': {'razorpayPaymentId': payment_id, 'status': 'paid', 'verifiedAt': now_iso}}
+            )
+        else:
+            order_rec['razorpayPaymentId'] = payment_id
+            order_rec['status'] = 'paid'
+            order_rec['verifiedAt'] = now_iso
 
-    purchase = grant_or_renew_level_access(
-        username,
-        order_rec['courseSlug'],
-        order_rec['level'],
-        payment_id,
-        order_rec['amountPaise'],
-    )
+        purchase = grant_or_renew_level_access(
+            username,
+            order_rec['courseSlug'],
+            order_rec['level'],
+            payment_id,
+            order_rec['amountPaise'],
+        )
+    except Exception:
+        logger.exception('Failed to finalize payment orderId=%s user=%s', order_id, username)
+        return jsonify({'success': False, 'error': 'Failed to activate course access after payment.'}), 500
     access_map = get_user_course_access_map(username, order_rec['courseSlug'], user.get('role', 'learner'))
     return jsonify({
         'success': True,

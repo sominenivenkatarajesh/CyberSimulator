@@ -134,6 +134,7 @@ def create_app():
 
     @app.errorhandler(500)
     def internal_error(e):
+        app.logger.exception('Unhandled 500 error on %s %s: %s', request.method, request.path, e)
         return jsonify({'success': False, 'error': 'Internal Server Error', 'message': 'An unexpected error occurred.'}), 500
 
     return app
