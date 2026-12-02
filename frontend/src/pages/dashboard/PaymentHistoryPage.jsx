@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Receipt, CreditCard, CheckCircle2, XCircle, Clock, ArrowRight, RefreshCw } from 'lucide-react';
+import { Receipt, CreditCard, CheckCircle2, XCircle, Clock, ArrowRight, RefreshCw, RotateCcw } from 'lucide-react';
 
 function authHeaders() {
   const token = sessionStorage.getItem('cyber_token');
@@ -36,6 +36,13 @@ function StatusBadge({ status }) {
       </span>
     );
   }
+  if (s === 'refunded') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-400/30">
+        <RotateCcw className="w-3 h-3" /> Refunded
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/10 text-amber-300 border border-amber-400/30">
       <Clock className="w-3 h-3" /> {status || 'Created'}
@@ -49,6 +56,7 @@ export default function PaymentHistoryPage() {
   const [error, setError] = useState('');
   const [payments, setPayments] = useState([]);
   const [purchases, setPurchases] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const fetchHistory = () => {
     setLoading(true);
@@ -74,15 +82,19 @@ export default function PaymentHistoryPage() {
     fetchHistory();
   }, []);
 
+  const filteredPayments = statusFilter === 'all'
+    ? payments
+    : payments.filter((p) => (p.status || 'created').toLowerCase() === statusFilter);
+
   return (
-    <div className="max-w-6xl mx-auto p-6 space-y-6 font-mono">
+    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6 font-mono">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#0B1221] p-5">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#00e5ff]/10 border border-[#00e5ff]/30 flex items-center justify-center text-[#00e5ff]">
             <Receipt className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Payment History &amp; Course Access</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-white">Payment History &amp; Course Access</h1>
             <p className="text-xs text-[#8899A6]">
               Your Razorpay transactions and active 120-day course level unlocks
             </p>
@@ -136,13 +148,15 @@ export default function PaymentHistoryPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {purchases.map((p, idx) => {
               const exp = p.expiryDate ? new Date(p.expiryDate) : null;
-              const isExpired = exp ? exp.getTime() <= Date.now() : false;
-              const daysLeft = exp ? Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000)) : 0;
+              const isRefunded = (p.status || '').toLowerCase() === 'refunded';
+              const isExpired = isRefunded || (exp ? exp.getTime() <= Date.now() : false);
+              const daysLeft = isExpired || !exp ? 0 : Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000));
+              const validPct = Math.min(100, Math.max(0, Math.round((daysLeft / 120) * 100)));
               return (
                 <div
                   key={`${p.courseSlug}-${p.level}-${idx}`}
-                  onClick={() => navigate(`/courses/${p.courseSlug}`)}
-                  className="cursor-pointer rounded-xl border border-white/10 bg-[#0B1221] hover:border-[#00e5ff]/50 p-4 space-y-2 transition"
+                  onClick={() => navigate(`/courses/${p.courseSlug}?level=${p.level}`)}
+                  className="cursor-pointer rounded-xl border border-white/10 bg-[#0B1221] hover:border-[#00e5ff]/50 p-4 space-y-2.5 transition"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="text-sm font-bold text-white truncate">
@@ -159,16 +173,25 @@ export default function PaymentHistoryPage() {
                     </span>
                   </div>
                   <div className="text-xs text-[#8899A6]">
-                    {isExpired ? (
+                    {isRefunded ? (
+                      <span className="text-purple-300">Refunded · Access Revoked</span>
+                    ) : isExpired ? (
                       <span className="text-rose-400">Expired on {formatDate(p.expiryDate)}</span>
                     ) : (
                       <span>
-                        Active &middot; <strong className="text-[#00ff9c]">{daysLeft} days</strong> remaining
+                        Active &middot; <strong className="text-[#00ff9c]">{daysLeft} / 120 days</strong> left
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-[#8899A6]">
-                    Expires: {formatDate(p.expiryDate)}
+                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${isExpired ? 'bg-rose-500' : daysLeft <= 7 ? 'bg-amber-400' : 'bg-[#00ff9c]'}`}
+                      style={{ width: `${validPct}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-[#8899A6]">
+                    <span>Purchased: {p.purchaseDate ? formatDate(p.purchaseDate).split(',')[0] : '—'}</span>
+                    <span>Exp: {p.expiryDate ? formatDate(p.expiryDate).split(',')[0] : '—'}</span>
                   </div>
                 </div>
               );
@@ -179,14 +202,32 @@ export default function PaymentHistoryPage() {
 
       {/* Payment Transactions */}
       <div className="space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-[#8899A6] font-bold">
-          Transaction History ({payments.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs uppercase tracking-wider text-[#8899A6] font-bold">
+            Transaction History ({filteredPayments.length})
+          </h2>
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {['all', 'paid', 'created', 'failed', 'refunded'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1 rounded-md border capitalize transition ${
+                  statusFilter === st
+                    ? 'bg-[#00e5ff]/15 border-[#00e5ff]/40 text-[#00e5ff] font-bold'
+                    : 'bg-[#0B1221] border-white/10 text-[#8899A6] hover:text-white'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
         {loading ? (
           <div className="rounded-xl border border-white/10 bg-[#0B1221] p-6 text-xs text-[#8899A6]">
             Loading payment transactions...
           </div>
-        ) : payments.length === 0 ? (
+        ) : filteredPayments.length === 0 ? (
           <div className="rounded-xl border border-white/10 bg-[#0B1221] p-8 text-center space-y-2">
             <CreditCard className="w-8 h-8 text-[#8899A6] mx-auto opacity-60" />
             <div className="text-sm text-white font-semibold">No transactions recorded</div>
@@ -209,8 +250,8 @@ export default function PaymentHistoryPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {payments.map((pay, idx) => {
-                    const amountInr = pay.amountInr ?? Math.round((pay.amountPaise || 0) / 100);
+                  {filteredPayments.map((pay, idx) => {
+                    const amountInr = pay.priceInr ?? pay.amountInr ?? Math.round((pay.amountPaise || 0) / 100);
                     return (
                       <tr key={pay.orderId || idx} className="hover:bg-white/[0.02]">
                         <td className="py-3 px-4 text-[#8899A6] whitespace-nowrap">
@@ -224,7 +265,7 @@ export default function PaymentHistoryPage() {
                             {pay.level} (120 Days)
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-white font-bold whitespace-nowrap">
+                        <td className="py-3 px-4 text-white font-bold whitespace-nowrap tabular-nums">
                           ₹{amountInr} {pay.currency || 'INR'}
                         </td>
                         <td className="py-3 px-4 text-[#8899A6]">{pay.orderId || '—'}</td>

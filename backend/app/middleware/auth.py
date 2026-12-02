@@ -66,10 +66,16 @@ def require_admin(f):
     def decorated(*args, **kwargs):
         user = get_current_user_from_req()
         if not user:
+            from app.services.security_audit import log_security_event
+            log_security_event('unauthorized_admin_access', severity='high', summary='Unauthenticated request to admin endpoint')
             return jsonify({'success': False, 'error': 'Unauthorized', 'message': 'Authentication required.'}), 401
         if user.get('disabled'):
+            from app.services.security_audit import log_security_event
+            log_security_event('suspended_admin_access', severity='high', username=user.get('username', ''), summary='Suspended account blocked from admin endpoint')
             return jsonify({'success': False, 'error': 'Account disabled', 'message': 'This account has been suspended.'}), 403
         if user.get('role') != 'admin':
+            from app.services.security_audit import log_security_event
+            log_security_event('forbidden_admin_access', severity='high', username=user.get('username', ''), summary='Non-admin user attempted admin access')
             return jsonify({'success': False, 'error': 'Forbidden', 'message': 'Administrator privileges required.'}), 403
         return f(*args, **kwargs)
     return decorated

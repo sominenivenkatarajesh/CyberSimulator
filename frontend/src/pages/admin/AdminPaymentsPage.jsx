@@ -1,6 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { CreditCard, Search, CheckCircle2, XCircle, Clock, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  CreditCard,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  RefreshCw,
+  Download,
+  RotateCcw,
+  IndianRupee,
+  Info,
+} from 'lucide-react';
 import { adminAuthHeaders } from './AdminLayout';
+import { KpiCard, TableSkeleton, EmptyState, PaginationBar } from '../../components/admin/AdminUI';
+import { TrendLineChart, RevenueBarChart } from '../../components/admin/AdminCharts';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -19,45 +33,92 @@ function StatusPill({ status }) {
   const s = (status || '').toLowerCase();
   if (s === 'paid') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#00ff9c]/10 text-[#00ff9c] border border-[#00ff9c]/30">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#00ff9c]/10 text-[#00ff9c] border border-[#00ff9c]/25">
         <CheckCircle2 className="w-3 h-3" /> Paid
       </span>
     );
   }
   if (s === 'failed') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/10 text-rose-400 border border-rose-500/25">
         <XCircle className="w-3 h-3" /> Failed
       </span>
     );
   }
+  if (s === 'refunded') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple-500/15 text-purple-300 border border-purple-400/25">
+        <RotateCcw className="w-3 h-3" /> Refunded
+      </span>
+    );
+  }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/10 text-amber-300 border border-amber-400/30">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-400/10 text-amber-300 border border-amber-400/25">
       <Clock className="w-3 h-3" /> {status || 'Created'}
     </span>
   );
 }
 
 export default function AdminPaymentsPage() {
+  const [searchParams] = useSearchParams();
   const [payments, setPayments] = useState([]);
   const [summary, setSummary] = useState({
     totalTransactions: 0,
     paidCount: 0,
     failedCount: 0,
     createdCount: 0,
+    refundedCount: 0,
     totalRevenueInr: 0,
+    refundedAmountInr: 0,
   });
-  const [statusFilter, setStatusFilter] = useState('');
+  const [revIntel, setRevIntel] = useState(null);
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || '');
+  const [courseFilter, setCourseFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadPayments = () => {
+  useEffect(() => {
+    const st = searchParams.get('status');
+    if (st !== null) {
+      setStatusFilter(st);
+      setPage(1);
+    }
+  }, [searchParams]);
+
+  const loadRevenueIntel = useCallback(() => {
+    const params = new URLSearchParams({ range: dateFrom ? 'custom' : '30d' });
+    if (dateFrom) params.set('start', dateFrom);
+    if (dateTo) params.set('end', dateTo);
+    if (courseFilter) params.set('course', courseFilter);
+    if (search.trim()) params.set('user', search.trim());
+    if (statusFilter) params.set('status', statusFilter);
+
+    fetch(`/api/admin/analytics/revenue?${params.toString()}`, {
+      headers: adminAuthHeaders(),
+      credentials: 'include',
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success) setRevIntel(d);
+      })
+      .catch(() => {});
+  }, [dateFrom, dateTo, courseFilter, search, statusFilter]);
+
+  const loadPayments = useCallback(() => {
     setLoading(true);
     setError('');
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ page: String(page), limit: '15' });
     if (statusFilter) params.set('status', statusFilter);
+    if (courseFilter) params.set('course', courseFilter);
     if (search.trim()) params.set('search', search.trim());
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
     fetch(`/api/admin/payments?${params.toString()}`, {
       headers: adminAuthHeaders(),
       credentials: 'include',
@@ -67,120 +128,215 @@ export default function AdminPaymentsPage() {
         if (ok && d.success) {
           setPayments(d.payments || []);
           setSummary(d.summary || {});
+          setTotal(d.total ?? (d.payments || []).length);
+          setTotalPages(d.totalPages || 1);
         } else {
           setError(d.error || 'Failed to load payment transactions.');
         }
       })
       .catch(() => setError('Network error while loading payments.'))
       .finally(() => setLoading(false));
-  };
+  }, [statusFilter, courseFilter, search, dateFrom, dateTo, page]);
 
   useEffect(() => {
     loadPayments();
-  }, [statusFilter]);
+    loadRevenueIntel();
+  }, [loadPayments, loadRevenueIntel]);
+
+  const handleExportCsv = async () => {
+    const params = new URLSearchParams();
+    if (statusFilter) params.set('status', statusFilter);
+    if (courseFilter) params.set('course', courseFilter);
+    if (search.trim()) params.set('search', search.trim());
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+    const res = await fetch(`/api/admin/payments/export?${params.toString()}`, {
+      headers: adminAuthHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'payments-export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const refundAnalytics = revIntel?.refundAnalytics;
+  const revCharts = revIntel?.charts || {};
+  const coursesOptions = revIntel?.courses || [];
 
   return (
-    <div className="space-y-6 font-mono">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-4">
-          <div className="text-[11px] text-[#8899A6] uppercase">Total Revenue</div>
-          <div className="text-2xl font-bold text-[#00ff9c] mt-1">₹{summary.totalRevenueInr || 0}</div>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-4">
-          <div className="text-[11px] text-[#8899A6] uppercase">Paid Orders</div>
-          <div className="text-2xl font-bold text-white mt-1">{summary.paidCount || 0}</div>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-4">
-          <div className="text-[11px] text-[#8899A6] uppercase">Failed</div>
-          <div className="text-2xl font-bold text-rose-400 mt-1">{summary.failedCount || 0}</div>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-4">
-          <div className="text-[11px] text-[#8899A6] uppercase">Pending / Created</div>
-          <div className="text-2xl font-bold text-amber-300 mt-1">{summary.createdCount || 0}</div>
-        </div>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <KpiCard label="Total Revenue" value={`₹${summary.totalRevenueInr || 0}`} icon={IndianRupee} tone="emerald" sub="Verified Razorpay INR" />
+        <KpiCard label="Successful (Paid)" value={summary.paidCount || 0} icon={CheckCircle2} tone="cyan" sub="Captured payments" />
+        <KpiCard label="Pending / Created" value={summary.createdCount || 0} icon={Clock} tone="amber" sub="Awaiting capture" />
+        <KpiCard label="Failed" value={summary.failedCount || 0} icon={XCircle} tone="rose" sub="Declined / canceled" />
+        <KpiCard
+          label="Refunded"
+          value={summary.refundedCount || 0}
+          trend={refundAnalytics ? `${refundAnalytics.refundRatePercent}% rate` : undefined}
+          icon={RotateCcw}
+          tone="purple"
+          sub={`₹${summary.refundedAmountInr || refundAnalytics?.refundedAmountInr || 0} refunded`}
+        />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0B1221] p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {['', 'paid', 'failed', 'created'].map((st) => (
-            <button
-              key={st || 'all'}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs border transition ${
-                statusFilter === st
-                  ? 'bg-purple-500/20 border-purple-400/50 text-white'
-                  : 'bg-[#070B14] border-white/10 text-[#8899A6] hover:text-white'
-              }`}
-            >
-              {st ? st.toUpperCase() : 'ALL'}
-            </button>
-          ))}
-        </div>
+      {/* Revenue Intelligence Charts: Daily Transactions & Monthly Revenue */}
+      <div className="grid lg:grid-cols-2 gap-4">
+        <TrendLineChart
+          title="Daily Transactions & Revenue"
+          subtitle="Daily Razorpay order volume across selected filters"
+          data={revCharts.dailyTransactions || []}
+          color="#00e5ff"
+          unitLabel="orders"
+        />
+        <RevenueBarChart data={revCharts.monthlyRevenue || []} />
+      </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#8899A6] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && loadPayments()}
-              placeholder="Search user, order, course..."
-              className="pl-8 pr-3 py-1.5 rounded-lg bg-[#070B14] border border-white/10 text-xs text-white focus:outline-none focus:border-purple-400"
-            />
+      {/* Refund & Revenue Breakdown */}
+      {refundAnalytics && (
+        <div className="rounded-xl border border-white/[0.08] bg-[#0B1221] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#CBD5E1]">
+            <Info className="w-4 h-4 text-purple-300 shrink-0" />
+            <span>
+              <strong className="text-purple-300">Refund Analytics:</strong> {refundAnalytics.note}
+            </span>
           </div>
-          <button
-            onClick={loadPayments}
-            className="px-3 py-1.5 rounded-lg border border-white/10 bg-[#070B14] text-xs text-[#8899A6] hover:text-white flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
-          {error}
+          <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] border ${
+            refundAnalytics.webhookConfigured
+              ? 'bg-[#00ff9c]/10 border-[#00ff9c]/25 text-[#00ff9c]'
+              : 'bg-amber-400/10 border-amber-400/25 text-amber-300'
+          }`}>
+            Webhook: {refundAnalytics.webhookConfigured ? 'ACTIVE' : 'NOT CONFIGURED'}
+          </span>
         </div>
       )}
 
-      <div className="rounded-xl border border-white/10 bg-[#0B1221] overflow-hidden">
-        {loading ? (
-          <div className="p-6 text-xs text-[#8899A6]">Loading transactions...</div>
-        ) : payments.length === 0 ? (
-          <div className="p-8 text-center space-y-2">
-            <CreditCard className="w-8 h-8 text-[#8899A6] mx-auto opacity-60" />
-            <div className="text-xs text-[#8899A6]">No payment transactions match this filter.</div>
+      <div className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0E1629] to-[#080E1B] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+        <div className="p-4 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['', 'paid', 'created', 'failed', 'refunded'].map((st) => (
+              <button
+                key={st || 'all'}
+                onClick={() => { setStatusFilter(st); setPage(1); }}
+                className={`px-3 py-1.5 rounded-lg text-xs border transition ${statusFilter === st
+                  ? 'bg-[#00e5ff]/10 border-[#00e5ff]/35 text-[#00e5ff] font-medium'
+                  : 'bg-white/[0.02] border-white/[0.07] text-[#94A3B8] hover:text-white hover:bg-white/[0.05]'
+                  }`}
+              >
+                {st ? st.charAt(0).toUpperCase() + st.slice(1) : 'All'}
+              </button>
+            ))}
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              value={courseFilter}
+              onChange={(e) => { setCourseFilter(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#050810] border border-white/10 text-white max-w-[180px]"
+            >
+              <option value="">All Courses</option>
+              {coursesOptions.map((c) => (
+                <option key={c.slug} value={c.slug}>{c.title}</option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#050810] border border-white/10 text-white"
+              title="From date"
+            />
+            <span className="text-[#64748B]">to</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#050810] border border-white/10 text-white"
+              title="To date"
+            />
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="User, email, order..."
+                className="pl-8 pr-3 py-1.5 rounded-lg bg-[#050810] border border-white/10 text-xs text-white focus:outline-none focus:border-[#00e5ff]"
+              />
+            </div>
+            <button
+              onClick={handleExportCsv}
+              className="px-3 py-1.5 rounded-lg bg-[#00e5ff]/10 border border-[#00e5ff]/30 text-[#00e5ff] font-medium inline-flex items-center gap-1.5 hover:bg-[#00e5ff]/20 transition"
+            >
+              <Download className="w-3.5 h-3.5" /> Export
+            </button>
+            <button
+              onClick={() => { loadPayments(); loadRevenueIntel(); }}
+              className="p-1.5 rounded-lg border border-white/10 bg-[#050810] text-[#94A3B8] hover:text-white transition"
+              title="Refresh"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#00e5ff]' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="m-4 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
+            {error}
+          </div>
+        )}
+
+        {loading && payments.length === 0 ? (
+          <TableSkeleton rows={6} cols={6} />
+        ) : payments.length === 0 ? (
+          <EmptyState
+            icon={CreditCard}
+            title="No payment transactions found"
+            description="Try adjusting your course, date range, status tab, or search query."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#070B14] border-b border-white/10 text-[#8899A6] uppercase text-[11px]">
+              <thead className="bg-[#060A14]/70 border-b border-white/[0.07] text-[#94A3B8] text-[11px] uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Course &amp; Level</th>
-                  <th className="py-3 px-4">Amount</th>
-                  <th className="py-3 px-4">Order ID</th>
-                  <th className="py-3 px-4">Payment ID</th>
-                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 font-medium">Date</th>
+                  <th className="py-3 px-4 font-medium">Customer</th>
+                  <th className="py-3 px-4 font-medium">Course &amp; Access</th>
+                  <th className="py-3 px-4 font-medium">Amount</th>
+                  <th className="py-3 px-4 font-medium">Order / Payment ID</th>
+                  <th className="py-3 px-4 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-white/[0.05]">
                 {payments.map((pay, idx) => {
-                  const amountInr = pay.amountInr ?? Math.round((pay.amountPaise || 0) / 100);
+                  const amountInr = pay.priceInr ?? Math.round((pay.amountPaise || 0) / 100);
                   return (
-                    <tr key={pay.orderId || idx} className="hover:bg-white/[0.02]">
-                      <td className="py-3 px-4 text-[#8899A6] whitespace-nowrap">{formatDate(pay.createdAt)}</td>
-                      <td className="py-3 px-4 text-white font-semibold">@{pay.username}</td>
+                    <tr key={pay.orderId || idx} className="hover:bg-white/[0.025] transition">
+                      <td className="py-3 px-4 text-[#94A3B8] font-mono whitespace-nowrap">{formatDate(pay.createdAt)}</td>
                       <td className="py-3 px-4">
-                        <div className="text-white">{pay.courseSlug}</div>
-                        <div className="text-[11px] text-[#00e5ff] uppercase">{pay.level}</div>
+                        <div className="text-white font-medium">{pay.customerName || pay.username}</div>
+                        <div className="text-[11px] font-mono text-[#64748B]">@{pay.username}{pay.customerEmail ? ` · ${pay.customerEmail}` : ''}</div>
                       </td>
-                      <td className="py-3 px-4 text-white font-bold">₹{amountInr}</td>
-                      <td className="py-3 px-4 text-[#8899A6]">{pay.orderId || '—'}</td>
-                      <td className="py-3 px-4 text-[#8899A6]">{pay.razorpayPaymentId || '—'}</td>
+                      <td className="py-3 px-4">
+                        <div className="text-white font-medium">{pay.courseTitle || pay.courseSlug}</div>
+                        <div className="text-[11px] font-mono text-[#00e5ff] uppercase">{pay.level} · {pay.accessDays || 120}d</div>
+                      </td>
+                      <td className="py-3 px-4 text-white font-semibold tabular-nums whitespace-nowrap">
+                        ₹{amountInr}
+                        {pay.discountPercent > 0 && (
+                          <span className="ml-1.5 text-[10px] font-mono text-[#00ff9c]">(-{pay.discountPercent}%)</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-[#94A3B8]">
+                        <div>{pay.orderId || '—'}</div>
+                        {pay.razorpayPaymentId && <div className="text-[#64748B]">{pay.razorpayPaymentId}</div>}
+                        {pay.refundId && <div className="text-purple-300">Refund: {pay.refundId}</div>}
+                      </td>
                       <td className="py-3 px-4"><StatusPill status={pay.status} /></td>
                     </tr>
                   );
@@ -189,6 +345,16 @@ export default function AdminPaymentsPage() {
             </table>
           </div>
         )}
+
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          showing={payments.length}
+          itemLabel="transactions"
+          onPrev={() => setPage((p) => p - 1)}
+          onNext={() => setPage((p) => p + 1)}
+        />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ from app.utils.crypto import hash_password, check_password, generate_token
 from app.middleware.auth import get_current_user_from_req
 from app.services.mailer import send_email, build_welcome_email
 from app.services.otp import generate_secure_otp, verify_secure_otp
+from app.services.security_audit import log_security_event
 from app.services.stats_service import update_login_streak
 
 auth_bp = Blueprint('auth', __name__)
@@ -71,6 +72,8 @@ def register():
 
     resp = make_response(jsonify({'success': True, 'token': token, 'user': safe_user}))
     set_session_auth_cookie(resp, token)
+    from app.routes.admin_analytics import invalidate_analytics_cache
+    invalidate_analytics_cache()
     return resp, 201
 
 @auth_bp.route('/login', methods=['POST'])
@@ -104,6 +107,13 @@ def login():
                 break
 
     if not user:
+        log_security_event(
+            'login_failed',
+            severity='low',
+            username=identifier[:60],
+            summary='Failed login attempt for unknown identifier',
+            details={'reason': 'ACCOUNT_NOT_FOUND'}
+        )
         return jsonify({
             'success': False,
             'errorCode': 'ACCOUNT_NOT_FOUND',
@@ -111,6 +121,13 @@ def login():
         }), 401
 
     if not check_password(password, user.get('password', '')):
+        log_security_event(
+            'login_failed',
+            severity='medium',
+            username=user.get('username', identifier),
+            summary=f"Incorrect password entered for @{user.get('username', identifier)}",
+            details={'reason': 'INCORRECT_PASSWORD'}
+        )
         return jsonify({
             'success': False,
             'errorCode': 'INCORRECT_PASSWORD',
@@ -118,6 +135,13 @@ def login():
         }), 401
 
     if user.get('disabled'):
+        log_security_event(
+            'login_blocked_suspended',
+            severity='high',
+            username=user.get('username', identifier),
+            summary=f"Suspended account @{user.get('username', identifier)} attempted sign in",
+            details={'reason': 'ACCOUNT_DISABLED'}
+        )
         return jsonify({
             'success': False,
             'errorCode': 'ACCOUNT_DISABLED',
@@ -218,4 +242,5 @@ def forgot_password_reset():
         "Your password was reset. If this wasn't you, contact support immediately.",
         email_type='password_reset_confirm'
     )
+    log_security_event('password_reset', severity='medium', username=email, summary=f'Password reset completed for {email}')
     return jsonify({'success': True, 'message': 'Password reset successfully. You can now log in.'})

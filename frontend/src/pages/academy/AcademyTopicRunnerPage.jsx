@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, Crosshair, ShieldCheck, Terminal, ChevronRight } from 'lucide-react';
 import SandboxBadge from '../../shared/SandboxBadge';
 import RatingSection from '../../components/shared/RatingSection';
@@ -18,9 +18,12 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
   const topicId = params.topicId;
   const resolvedBasePath = basePath || `/courses/${academyId}`;
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedStep = Number(searchParams.get('step') || 0);
+  const stepStartRef = useRef(Date.now());
 
   const [topic, setTopic] = useState(null);
-  const [activeTab, setActiveTab] = useState(1);
+  const [activeTab, setActiveTab] = useState(requestedStep >= 1 && requestedStep <= 4 ? requestedStep : 1);
   const [answers, setAnswers] = useState({});
   const [exFeedback, setExFeedback] = useState(null);
   const [practicalAnswer, setPracticalAnswer] = useState('');
@@ -41,16 +44,26 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
   const isRansomware = academyId === 'ransomware' || academyId === 'ransomware-defense';
 
   useEffect(() => {
+    stepStartRef.current = Date.now();
     fetch(`/api/academy/${encodeURIComponent(academyId)}/topics/${encodeURIComponent(topicId)}`, {
       headers: authHeaders(),
       credentials: 'include',
     })
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.topic) setTopic(data.topic);
+        if (data.success && data.topic) {
+          setTopic(data.topic);
+          if (requestedStep >= 1 && requestedStep <= 4) {
+            setActiveTab(requestedStep);
+          } else if (data.topic.steps) {
+            const keys = ['learn', 'exercises', 'practical', 'simulator'];
+            const firstUnfinished = keys.findIndex((k) => !data.topic.steps[k]);
+            setActiveTab(firstUnfinished >= 0 ? firstUnfinished + 1 : 4);
+          }
+        }
       })
       .catch(() => {});
-  }, [academyId, topicId]);
+  }, [academyId, topicId, requestedStep]);
 
   useEffect(() => {
     if (!topic) return;
@@ -93,11 +106,13 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
   }, [topic, academyId, isRansomware]);
 
   const markStep = async (step) => {
+    const elapsedSec = Math.max(1, Math.min(1800, Math.round((Date.now() - stepStartRef.current) / 1000)));
+    stepStartRef.current = Date.now();
     await fetch(`/api/academy/${encodeURIComponent(academyId)}/topics/${encodeURIComponent(topicId)}/step-complete`, {
       method: 'POST',
       headers: authHeaders(true),
       credentials: 'include',
-      body: JSON.stringify({ step }),
+      body: JSON.stringify({ step, durationSec: elapsedSec }),
     }).catch(() => {});
   };
 

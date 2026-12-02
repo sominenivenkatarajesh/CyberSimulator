@@ -1,34 +1,51 @@
 import React, { useState, useEffect } from 'react';
-import { Award, Trophy, User } from 'lucide-react';
+import { Trophy, BookOpen, CheckCircle2, Shield, Award, HelpCircle } from 'lucide-react';
+
+function authHeaders() {
+  const token = sessionStorage.getItem('cyber_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export default function LeaderboardView({ user }) {
   const [board, setBoard] = useState([]);
   const [myRank, setMyRank] = useState(null);
+  const [intel, setIntel] = useState(null);
 
   useEffect(() => {
-    fetch('/api/leaderboard')
+    const headers = authHeaders();
+    fetch('/api/leaderboard', { headers, credentials: 'include' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.leaderboard) setBoard(data.leaderboard);
       })
       .catch(console.warn);
 
-    fetch('/api/me/rank')
+    fetch('/api/me/rank', { headers, credentials: 'include' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setMyRank(data);
       })
       .catch(console.warn);
+
+    fetch('/api/me/intelligence', { headers, credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) setIntel(data);
+      })
+      .catch(() => {});
   }, []);
+
+  const s = intel?.summary || {};
+  const simStats = intel?.analytics?.simulationStats || {};
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-orbitron font-extrabold text-white">
-          GLOBAL OPERATOR LEADERBOARD
+          OPERATOR REPORTS &amp; GLOBAL RANKINGS
         </h2>
         <p className="text-xs font-mono text-[#8899A6] mt-1">
-          Real-time global operator standings based on simulator containment accuracy and par time.
+          Personal performance report &amp; real-time MongoDB standings across all active cyber defenders.
         </p>
       </div>
 
@@ -39,7 +56,7 @@ export default function LeaderboardView({ user }) {
             <Trophy className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-[10px] text-[#8899A6] uppercase block">Current Standing</span>
+            <span className="text-[10px] text-[#8899A6] uppercase block">Current Standing · {myRank?.title || s.xpRankTitle || 'Recruit'}</span>
             <span className="text-lg font-orbitron font-bold text-white">
               Rank #{myRank?.rank ?? 1} of {myRank?.totalOperators || board.length || 1} Operators
             </span>
@@ -52,11 +69,56 @@ export default function LeaderboardView({ user }) {
             <span className="text-emerald-400 font-bold">{myRank?.percentile || 'Active Operative'}</span>
           </div>
           <div>
-            <span className="text-[10px] text-[#8899A6] block uppercase">Total Score</span>
-            <span className="text-[#00F0FF] font-bold">{(myRank?.score ?? 0).toLocaleString()} XP</span>
+            <span className="text-[10px] text-[#8899A6] block uppercase">Total XP</span>
+            <span className="text-[#00F0FF] font-bold">{(myRank?.score ?? s.xpPoints ?? 0).toLocaleString()} XP</span>
           </div>
         </div>
       </div>
+
+      {/* Personal Telemetry Report Grid */}
+      {intel && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 font-mono text-xs">
+          <div className="p-3.5 rounded-xl bg-[#0A121E]/80 border border-white/10">
+            <div className="flex items-center justify-between text-[10px] text-[#8899A6] uppercase">
+              <span>Enrolled Courses</span>
+              <BookOpen className="w-3.5 h-3.5 text-[#00F0FF]" />
+            </div>
+            <div className="text-xl font-orbitron font-bold text-white mt-1 tabular-nums">{s.coursesEnrolled ?? 0}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0A121E]/80 border border-white/10">
+            <div className="flex items-center justify-between text-[10px] text-[#8899A6] uppercase">
+              <span>Courses Completed</span>
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#00ff9c]" />
+            </div>
+            <div className="text-xl font-orbitron font-bold text-[#00ff9c] mt-1 tabular-nums">{s.coursesCompleted ?? 0}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0A121E]/80 border border-white/10">
+            <div className="flex items-center justify-between text-[10px] text-[#8899A6] uppercase">
+              <span>Sim Win Rate</span>
+              <Shield className="w-3.5 h-3.5 text-[#00ff9c]" />
+            </div>
+            <div className="text-xl font-orbitron font-bold text-white mt-1 tabular-nums">{simStats.winRate ?? 0}%</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0A121E]/80 border border-white/10">
+            <div className="flex items-center justify-between text-[10px] text-[#8899A6] uppercase">
+              <span>Quiz Accuracy</span>
+              <HelpCircle className="w-3.5 h-3.5 text-purple-300" />
+            </div>
+            <div className="text-xl font-orbitron font-bold text-purple-300 mt-1 tabular-nums">
+              {s.quizAccuracy != null ? `${s.quizAccuracy}%` : '—'}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0A121E]/80 border border-white/10 col-span-2 sm:col-span-1">
+            <div className="flex items-center justify-between text-[10px] text-[#8899A6] uppercase">
+              <span>Achievements</span>
+              <Award className="w-3.5 h-3.5 text-amber-400" />
+            </div>
+            <div className="text-xl font-orbitron font-bold text-amber-300 mt-1 tabular-nums">
+              {s.achievementsUnlockedCount ?? 0}/{s.achievementsTotalCount ?? 8}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Leaderboard Table */}
       <div className="rounded-xl bg-[#0A121E]/80 border border-[#00F0FF]/20 overflow-hidden font-mono text-xs">
@@ -69,13 +131,13 @@ export default function LeaderboardView({ user }) {
                 <th className="py-3 px-4">Clearance</th>
                 <th className="py-3 px-4">Sims</th>
                 <th className="py-3 px-4">Accuracy</th>
-                <th className="py-3 px-4 text-right">Score</th>
+                <th className="py-3 px-4 text-right">XP Score</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#00F0FF]/10 text-white">
               {board.map((item) => (
                 <tr
-                  key={item.rank}
+                  key={item.username || item.rank}
                   className={`hover:bg-[#00F0FF]/5 transition-colors ${
                     item.isSelf ? 'bg-[#00F0FF]/10 border-l-2 border-[#00F0FF]' : ''
                   }`}
@@ -90,7 +152,7 @@ export default function LeaderboardView({ user }) {
                   <td className="py-3 px-4 text-[#8899A6]">{item.clearance}</td>
                   <td className="py-3 px-4 text-[#00FFA3] font-bold">{item.sims}</td>
                   <td className="py-3 px-4 text-[#00F0FF]">{item.accuracy}</td>
-                  <td className="py-3 px-4 text-right font-bold text-white">{item.score.toLocaleString()} XP</td>
+                  <td className="py-3 px-4 text-right font-bold text-white">{(item.score || 0).toLocaleString()} XP</td>
                 </tr>
               ))}
             </tbody>

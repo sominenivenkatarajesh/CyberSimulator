@@ -3,10 +3,9 @@ from pathlib import Path
 from flask import Blueprint, request, jsonify
 from app.middleware.auth import get_current_user_from_req, require_auth
 from database.connection import get_db, get_in_memory_store
+from database.seed.cyber_courses_catalog import COURSES_40_DATA
 
 favorites_bp = Blueprint('favorites', __name__)
-
-DATA_FILE = Path(__file__).resolve().parent.parent.parent / 'database' / 'seed' / 'courses_data.json'
 
 SIMULATOR_CATALOG = {
     'trojan': {'id': 'trojan', 'title': 'Trojan Ingress & C2 Beaconing', 'difficulty': 'Beginner', 'time': '5 mins'},
@@ -19,19 +18,17 @@ SIMULATOR_CATALOG = {
 
 def _load_malware_topics():
     topics = {}
-    if DATA_FILE.exists():
-        with open(DATA_FILE, 'r', encoding='utf-8') as f:
-            courses = json.load(f)
-            for c in courses:
-                slug = c.get('slug') or c.get('id')
-                if slug:
-                    topics[slug] = {
-                        'id': slug,
-                        'slug': slug,
-                        'title': c.get('title', slug),
-                        'level': c.get('level', 'Beginner'),
-                        'estimatedMinutes': c.get('estimatedMinutes', 30)
-                    }
+    for c in COURSES_40_DATA:
+        slug = c.get('slug') or c.get('id')
+        if slug:
+            topics[slug] = {
+                'id': slug,
+                'slug': slug,
+                'title': c.get('title', slug),
+                'level': c.get('level', 'Beginner'),
+                'category': c.get('category', 'Cybersecurity'),
+                'estimatedMinutes': c.get('estimatedMinutes', 45)
+            }
     return topics
 
 @favorites_bp.route('/favorites/toggle', methods=['POST'])

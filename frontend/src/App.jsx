@@ -30,6 +30,10 @@ import AdminRatingsPage from './pages/admin/AdminRatingsPage';
 import AdminAuditLogPage from './pages/admin/AdminAuditLogPage';
 import AdminContentPage from './pages/admin/AdminContentPage';
 import AdminPaymentsPage from './pages/admin/AdminPaymentsPage';
+import AdminCoursesAnalyticsPage from './pages/admin/AdminCoursesAnalyticsPage';
+import AdminSimulatorsPage from './pages/admin/AdminSimulatorsPage';
+import AdminPostersPage from './pages/admin/AdminPostersPage';
+import AdminLearningAnalyticsPage from './pages/admin/AdminLearningAnalyticsPage';
 import ContactPage from './pages/public/ContactPage';
 
 function ProtectedRoute({ children }) {
@@ -124,6 +128,10 @@ export default function App() {
               <Route path="audit-log" element={<AdminAuditLogPage />} />
               <Route path="content" element={<AdminContentPage />} />
               <Route path="payments" element={<AdminPaymentsPage />} />
+              <Route path="courses" element={<AdminCoursesAnalyticsPage />} />
+              <Route path="simulators" element={<AdminSimulatorsPage />} />
+              <Route path="posters" element={<AdminPostersPage />} />
+              <Route path="learning" element={<AdminLearningAnalyticsPage />} />
             </Route>
           </Route>
 

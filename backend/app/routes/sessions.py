@@ -25,6 +25,7 @@ def start_session():
         'sessionId': session_id,
         'userId': user_id,
         'username': username,
+        'simulatorId': attack_type,
         'attackType': attack_type,
         'mode': mode,
         'linkedRangeInstanceId': linked_range_id,
@@ -226,30 +227,41 @@ def finish_session(session_id):
     if db is not None:
         try:
             db.sessions.update_one({'sessionId': session_id}, {'$set': update_fields})
-            # Also update user profile stats if username present
             username = session.get('username')
             if username and username != 'anonymous_trainee':
-                db.users.update_one(
-                    {'username': username},
-                    {
-                        '$inc': {'score': calculated_score, 'simulationsCompleted': 1},
-                        '$set': {'lastActive': now_iso, 'lastActiveAt': now_iso}
-                    }
-                )
+                already_finished = (session.get('status') == 'completed')
+                if not already_finished:
+                    db.users.update_one(
+                        {'username': username},
+                        {
+                            '$inc': {'score': calculated_score, 'xp': calculated_score, 'simulationsCompleted': 1},
+                            '$set': {'lastActive': now_iso, 'lastActiveAt': now_iso}
+                        }
+                    )
+                    db.xp_ledger.update_one(
+                        {'username': username, 'eventKey': f'sim_finish:{session_id}'},
+                        {'$setOnInsert': {'username': username, 'eventKey': f'sim_finish:{session_id}', 'points': calculated_score, 'reason': 'Simulation completion', 'createdAt': now_iso}},
+                        upsert=True
+                    )
         except Exception as e:
             print("[SESSION FINISH ERROR]:", e)
 
     if 'sessions' in store and session_id in store['sessions']:
+        already_finished = (store['sessions'][session_id].get('status') == 'completed')
         store['sessions'][session_id].update(update_fields)
         username = session.get('username')
-        if username and username != 'anonymous_trainee':
+        if username and username != 'anonymous_trainee' and not already_finished:
             for u in store.get('users', []):
                 if u.get('username') == username:
                     u['score'] = u.get('score', 0) + calculated_score
+                    u['xp'] = u.get('xp', 0) + calculated_score
                     u['simulationsCompleted'] = u.get('simulationsCompleted', 0) + 1
                     u['lastActive'] = now_iso
                     u['lastActiveAt'] = now_iso
+            store.setdefault('xp_ledger', []).append({'username': username, 'eventKey': f'sim_finish:{session_id}', 'points': calculated_score, 'reason': 'Simulation completion', 'createdAt': now_iso})
 
+    from app.routes.admin_analytics import invalidate_analytics_cache
+    invalidate_analytics_cache()
     return jsonify({
         'success': True,
         'sessionId': session_id,

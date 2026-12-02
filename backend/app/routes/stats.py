@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from app.middleware.auth import get_current_user_from_req, require_auth
 from app.services.stats_service import calculate_user_stats, get_user_timezone
+from app.services.learner_intelligence import evaluate_and_build_learner_intelligence
 from database.connection import get_db, get_in_memory_store
 
 stats_bp = Blueprint('stats', __name__)
@@ -36,4 +37,30 @@ def get_user_statistics():
     return jsonify({
         'success': True,
         'stats': stats
+    })
+
+
+@stats_bp.route('/intelligence', methods=['GET'])
+@stats_bp.route('/me/intelligence', methods=['GET'])
+@require_auth
+def get_learner_intelligence():
+    user = get_current_user_from_req()
+    if not user:
+        return jsonify({'success': False, 'error': 'Unauthorized', 'message': 'Authentication required.'}), 401
+    intel = evaluate_and_build_learner_intelligence(user)
+    return jsonify({'success': True, **intel})
+
+
+@stats_bp.route('/achievements', methods=['GET'])
+@stats_bp.route('/me/achievements', methods=['GET'])
+@require_auth
+def get_learner_achievements():
+    user = get_current_user_from_req()
+    if not user:
+        return jsonify({'success': False, 'error': 'Unauthorized', 'message': 'Authentication required.'}), 401
+    intel = evaluate_and_build_learner_intelligence(user)
+    return jsonify({
+        'success': True,
+        'summary': intel['summary'],
+        'achievements': intel['achievements'],
     })

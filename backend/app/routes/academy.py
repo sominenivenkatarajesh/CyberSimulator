@@ -317,6 +317,7 @@ def launch_attack_simulation():
         'sessionId': session_id,
         'userId': str(user.get('_id') or username),
         'username': username,
+        'simulatorId': 'ransomware',
         'attackType': 'ransomware',
         'mode': 'attack',
         'linkedRangeInstanceId': range_id,
@@ -554,16 +555,22 @@ def _get_academy_progress_doc(username, academy_id):
     return {}
 
 
-def _save_academy_progress_doc(username, academy_id, updates):
+def _save_academy_progress_doc(username, academy_id, updates, study_sec=0):
+    academy_id = _normalize_academy_id(academy_id)
     course_id = f'academy:{academy_id}'
     now_iso = datetime.datetime.utcnow().isoformat()
     updates['updatedAt'] = now_iso
     updates['lastUpdated'] = now_iso
+    updates.setdefault('lastAccessedAt', now_iso)
+    clamped_sec = max(0, min(1800, int(study_sec or 0)))
     db = get_db()
     if db is not None:
+        op = {'$set': {'username': username, 'courseId': course_id, **updates}}
+        if clamped_sec > 0:
+            op['$inc'] = {'studySeconds': clamped_sec}
         db.progress.update_one(
             {'username': username, 'courseId': course_id},
-            {'$set': {'username': username, 'courseId': course_id, **updates}},
+            op,
             upsert=True
         )
         return
@@ -571,8 +578,13 @@ def _save_academy_progress_doc(username, academy_id, updates):
     for p in store.get('progress', []):
         if p.get('username') == username and p.get('courseId') == course_id:
             p.update(updates)
+            if clamped_sec > 0:
+                p['studySeconds'] = int(p.get('studySeconds') or 0) + clamped_sec
             return
-    store.setdefault('progress', []).append({'username': username, 'courseId': course_id, **updates})
+    new_doc = {'username': username, 'courseId': course_id, **updates}
+    if clamped_sec > 0:
+        new_doc['studySeconds'] = clamped_sec
+    store.setdefault('progress', []).append(new_doc)
 
 
 def _compute_academy_aggregates(academy_id, prog_doc):
@@ -740,11 +752,20 @@ def get_academy_topic_detail(academy_id, topic_id):
         steps = {k: True for k in ACADEMY_STEP_KEYS}
     st = _sanitize_topic(topic)
     st['steps'] = steps
+    # Persist resume pointer so opening a lesson lets Continue Learning jump right back here
+    next_idx = next((idx + 1 for idx, k in enumerate(ACADEMY_STEP_KEYS) if not steps.get(k)), 4)
+    _save_academy_progress_doc(user.get('username'), aid, {
+        'lastTopicId': topic_id,
+        'lastLevel': topic.get('level'),
+        'lastMode': topic.get('mode'),
+        'lastStepIndex': next_idx,
+    })
     return jsonify({'success': True, 'topic': st})
 
 
-def _mark_topic_step(username, academy_id, topic_id, step_name):
-    prog = _get_academy_progress_doc(username, academy_id)
+def _mark_topic_step(username, academy_id, topic_id, step_name, topic_obj=None, study_sec=0):
+    aid = _normalize_academy_id(academy_id)
+    prog = _get_academy_progress_doc(username, aid)
     chapters_map = dict(prog.get('chapters', {})) if isinstance(prog.get('chapters'), dict) else {}
     completed_topics = list(prog.get('completedTopics') or [])
     entry = dict(chapters_map.get(topic_id, {k: False for k in ACADEMY_STEP_KEYS}))
@@ -752,11 +773,25 @@ def _mark_topic_step(username, academy_id, topic_id, step_name):
     chapters_map[topic_id] = entry
     if all(entry.get(k) for k in ACADEMY_STEP_KEYS) and topic_id not in completed_topics:
         completed_topics.append(topic_id)
-    _save_academy_progress_doc(username, academy_id, {
+    next_idx = next((idx + 1 for idx, k in enumerate(ACADEMY_STEP_KEYS) if not entry.get(k)), 4)
+    updates = {
         'chapters': chapters_map,
         'completedTopics': completed_topics,
-    })
-    updated_prog = _get_academy_progress_doc(username, academy_id)
+        'lastTopicId': topic_id,
+        'lastStepIndex': next_idx,
+    }
+    if topic_obj:
+        if topic_obj.get('level'):
+            updates['lastLevel'] = topic_obj['level']
+        if topic_obj.get('mode'):
+            updates['lastMode'] = topic_obj['mode']
+    _save_academy_progress_doc(username, aid, updates, study_sec=study_sec)
+
+    # Backend-validated atomic XP grant (+15 XP per topic step, duplicate-safe)
+    from app.services.learner_intelligence import award_xp_once
+    award_xp_once(username, f'topic_step:{aid}:{topic_id}:{step_name}', 15, reason=f'{aid} {topic_id} ({step_name})')
+
+    updated_prog = _get_academy_progress_doc(username, aid)
     return entry, updated_prog
 
 
@@ -775,8 +810,12 @@ def complete_academy_topic_step(academy_id, topic_id):
     aid = _normalize_academy_id(academy_id)
     if not has_active_level_access(user.get('username'), aid, topic.get('level'), user.get('role', 'learner')):
         return jsonify({'success': False, 'error': 'LEVEL_LOCKED', 'message': 'Purchase or renew this level to track progress.'}), 403
-    steps, updated_prog = _mark_topic_step(user.get('username'), academy_id, topic_id, step_name)
-    overall_pct, combos, all_six = _compute_academy_aggregates(academy_id, updated_prog)
+    try:
+        study_sec = int(data.get('durationSec') or 0)
+    except (TypeError, ValueError):
+        study_sec = 0
+    steps, updated_prog = _mark_topic_step(user.get('username'), aid, topic_id, step_name, topic_obj=topic, study_sec=study_sec)
+    overall_pct, combos, all_six = _compute_academy_aggregates(aid, updated_prog)
     return jsonify({
         'success': True,
         'steps': steps,
@@ -836,7 +875,7 @@ def evaluate_academy_topic_exercises(academy_id, topic_id):
 
     passed = (correct_count == len(exercises)) if exercises else True
     if passed:
-        _mark_topic_step(username, academy_id, topic_id, 'exercises')
+        _mark_topic_step(username, academy_id, topic_id, 'exercises', topic_obj=topic)
 
     return jsonify({
         'success': True,
@@ -863,7 +902,7 @@ def evaluate_academy_topic_practical(academy_id, topic_id):
 
     if passed:
         user = get_current_user_from_req()
-        _mark_topic_step(user.get('username'), academy_id, topic_id, 'practical')
+        _mark_topic_step(user.get('username'), academy_id, topic_id, 'practical', topic_obj=topic)
 
     return jsonify({
         'success': True,

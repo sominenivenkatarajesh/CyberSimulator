@@ -264,6 +264,8 @@ def confirm_email_change():
             f"Your account email was changed to {new_email}. If you did not authorize this change, contact support immediately.",
             email_type='email_changed_notice'
         )
+    from app.services.security_audit import log_security_event
+    log_security_event('email_changed', severity='medium', username=user.get('username', ''), summary=f"@{user.get('username')} updated account email")
 
     new_token = generate_token(user)
     resp = make_response(jsonify({
@@ -315,6 +317,8 @@ def change_password_v2():
             'Your password was changed. If this wasn\'t you, reset it immediately and contact support.',
             email_type='password_changed'
         )
+    from app.services.security_audit import log_security_event
+    log_security_event('password_changed', severity='medium', username=username, summary=f"@{username} rotated account password")
 
     resp = make_response(jsonify({
         'success': True,
@@ -372,6 +376,8 @@ def confirm_2fa_enable():
         'updatedAt': datetime.datetime.utcnow().isoformat()
     })
     user['twoFactorEnabled'] = True
+    from app.services.security_audit import log_security_event
+    log_security_event('2fa_enabled', severity='low', username=user.get('username', ''), summary=f"@{user.get('username')} enabled 2FA")
     return jsonify({
         'success': True,
         'message': 'Two-factor authentication enabled.',
@@ -393,6 +399,8 @@ def toggle_2fa():
         'updatedAt': datetime.datetime.utcnow().isoformat()
     })
     user['twoFactorEnabled'] = False
+    from app.services.security_audit import log_security_event
+    log_security_event('2fa_disabled', severity='medium', username=user.get('username', ''), summary=f"@{user.get('username')} disabled 2FA")
     return jsonify({
         'success': True,
         'message': 'Two-factor authentication disabled.',
@@ -466,6 +474,8 @@ def delete_account():
         for sid in to_del:
             del store['sessions'][sid]
     store['progress'] = [p for p in store.get('progress', []) if p.get('username', '').lower() != username.lower()]
+    from app.services.security_audit import log_security_event
+    log_security_event('account_deleted', severity='high', username=username, summary=f"@{username} permanently deleted account")
 
     resp = make_response(jsonify({'success': True, 'message': 'Account and all associated records permanently purged.'}))
     resp.delete_cookie('cyber_token')

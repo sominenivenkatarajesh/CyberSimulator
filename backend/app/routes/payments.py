@@ -67,6 +67,15 @@ def get_active_promotions(now_dt=None):
 
     active = []
     for p in raw:
+        starts = (p.get('startsAt') or '').strip()
+        if starts:
+            try:
+                st_str = starts if 'T' in starts else f"{starts}T00:00:00"
+                st_dt = datetime.datetime.fromisoformat(st_str.replace('Z', ''))
+                if st_dt > now_dt:
+                    continue
+            except Exception:
+                pass
         exp = (p.get('expiresAt') or '').strip()
         if exp:
             try:
@@ -343,7 +352,7 @@ def create_payment_order():
     if slug not in ALL_40_METADATA or level not in VALID_LEVELS:
         return jsonify({'success': False, 'error': 'Valid courseSlug and level are required.'}), 400
 
-    price_inr, base_price_inr, discount_percent, _ = get_effective_level_price(slug, level)
+    price_inr, base_price_inr, discount_percent, best_promo = get_effective_level_price(slug, level)
     amount_paise = price_inr * 100
     now_iso = datetime.datetime.utcnow().isoformat()
     notes = {'username': username, 'courseSlug': slug, 'level': level}
@@ -377,6 +386,8 @@ def create_payment_order():
         'priceInr': price_inr,
         'basePriceInr': base_price_inr,
         'discountPercent': discount_percent,
+        'promoId': best_promo.get('id') if best_promo else None,
+        'accessDays': ACCESS_DAYS,
         'currency': 'INR',
         'status': 'created',
         'isDemo': is_demo,
@@ -472,6 +483,8 @@ def verify_payment():
             payment_id,
             order_rec['amountPaise'],
         )
+        from app.routes.admin_analytics import invalidate_analytics_cache
+        invalidate_analytics_cache()
     except Exception:
         logger.exception('Failed to finalize payment orderId=%s user=%s', order_id, username)
         return jsonify({'success': False, 'error': 'Failed to activate course access after payment.'}), 500
@@ -497,12 +510,55 @@ def razorpay_webhook():
 
     payload = json.loads(raw_body.decode('utf-8') or '{}')
     event = payload.get('event')
-    if event not in ('payment.captured', 'order.paid', 'payment.failed'):
+    if event not in ('payment.captured', 'order.paid', 'payment.failed', 'refund.created', 'refund.processed', 'payment.refunded'):
         return jsonify({'success': True, 'ignored': event})
 
     entity = payload.get('payload', {}).get('payment', {}).get('entity', {})
-    payment_id = entity.get('id')
+    refund_entity = payload.get('payload', {}).get('refund', {}).get('entity', {})
+    payment_id = entity.get('id') or refund_entity.get('payment_id')
     order_id = entity.get('order_id')
+
+    if event in ('refund.created', 'refund.processed', 'payment.refunded'):
+        refund_id = refund_entity.get('id') or ''
+        refund_amount_paise = int(refund_entity.get('amount') or entity.get('amount_refunded') or entity.get('amount') or 0)
+        now_iso = datetime.datetime.utcnow().isoformat()
+        db = get_db()
+        if db is not None:
+            q = {'orderId': order_id} if order_id else ({'razorpayPaymentId': payment_id} if payment_id else None)
+            if not q:
+                return jsonify({'success': False, 'error': 'Missing payment or order reference in refund webhook.'}), 400
+            rec = db.payments.find_one(q)
+            if rec:
+                db.payments.update_one(
+                    {'_id': rec['_id']},
+                    {'$set': {
+                        'status': 'refunded',
+                        'refundId': refund_id,
+                        'refundAmountPaise': refund_amount_paise or rec.get('amountPaise', 0),
+                        'refundedAt': now_iso,
+                        'updatedAt': now_iso,
+                    }}
+                )
+                if rec.get('username') and rec.get('courseSlug') and rec.get('level'):
+                    db.purchases.update_one(
+                        {'username': rec['username'], 'courseSlug': rec['courseSlug'], 'level': rec['level']},
+                        {'$set': {'status': 'refunded', 'expiryDate': now_iso, 'updatedAt': now_iso}}
+                    )
+        else:
+            payments_list = get_in_memory_store().setdefault('payments', [])
+            rec = next((p for p in payments_list if (order_id and p.get('orderId') == order_id) or (payment_id and p.get('razorpayPaymentId') == payment_id)), None)
+            if rec:
+                rec['status'] = 'refunded'
+                rec['refundId'] = refund_id
+                rec['refundAmountPaise'] = refund_amount_paise or rec.get('amountPaise', 0)
+                rec['refundedAt'] = now_iso
+                rec['updatedAt'] = now_iso
+                for pur in get_in_memory_store().get('purchases', []):
+                    if pur.get('username') == rec.get('username') and pur.get('courseSlug') == rec.get('courseSlug') and pur.get('level') == rec.get('level'):
+                        pur['status'] = 'refunded'
+                        pur['expiryDate'] = now_iso
+                        pur['updatedAt'] = now_iso
+        return jsonify({'success': True, 'status': 'refunded', 'refundId': refund_id})
 
     if event == 'payment.failed':
         if not order_id:

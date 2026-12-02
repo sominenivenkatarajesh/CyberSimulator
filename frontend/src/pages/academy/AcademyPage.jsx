@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Crosshair, ShieldCheck, Award, CheckCircle2, ChevronRight, RotateCcw, BookOpen, ArrowLeft, Lock, AlertTriangle, CreditCard, Loader2, XCircle, Receipt
 } from 'lucide-react';
@@ -16,6 +16,9 @@ function authHeaders(isJson = false) {
 
 export default function AcademyPage({ academyId: propAcademyId, basePath, backTo = '/courses', backLabel = 'Back to Learning Path' }) {
   const params = useParams();
+  const [searchParams] = useSearchParams();
+  const queryMode = searchParams.get('mode');
+  const queryLevel = searchParams.get('level');
   const academyId = propAcademyId || params.academyId || 'ransomware';
   const resolvedBasePath = basePath || `/courses/${academyId}`;
   const navigate = useNavigate();
@@ -53,8 +56,10 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
           setComboProgress(data.comboProgress || {});
           setAccessLevels(data.accessLevels || {});
           setAllSixCompleted(Boolean(data.allSixCompleted));
-          if (data.lastMode) setSelectedMode(data.lastMode);
-          if (data.lastLevel) setSelectedLevel(data.lastLevel);
+          if (queryMode === 'attack' || queryMode === 'defense') setSelectedMode(queryMode);
+          else if (data.lastMode) setSelectedMode(data.lastMode);
+          if (['beginner', 'intermediate', 'advanced'].includes(queryLevel)) setSelectedLevel(queryLevel);
+          else if (data.lastLevel) setSelectedLevel(data.lastLevel);
         }
       })
       .catch(() => {})
