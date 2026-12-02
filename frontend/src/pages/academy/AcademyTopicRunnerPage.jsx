@@ -279,6 +279,21 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
               </div>
             )}
 
+            {Array.isArray(topic.bookRefs) && topic.bookRefs.length > 0 && (
+              <div className="rounded-lg border border-white/10 bg-[#050810] p-3 space-y-1.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#8899A6] font-bold">
+                  Recommended Books &amp; Technical Standards
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {topic.bookRefs.map((bk) => (
+                    <span key={bk} className="text-[11px] px-2.5 py-1 rounded bg-[#0B1221] border border-[#00e5ff]/20 text-[#00e5ff]">
+                      {bk}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex justify-end pt-2">
               <button
                 onClick={handleLearnNext}

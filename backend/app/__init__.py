@@ -42,6 +42,13 @@ def create_app():
     ]
     CORS(app, origins=origins, supports_credentials=True)
 
+    @app.after_request
+    def set_security_headers(response):
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        return response
+
     # 2. Database Connection
     db = init_db()
     if db is not None:

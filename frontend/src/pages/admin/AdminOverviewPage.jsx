@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, TrendingDown, HelpCircle, MessageSquare, Users, Star, Terminal, BookOpen } from 'lucide-react';
+import { Activity, TrendingDown, HelpCircle, MessageSquare, Users, Star, Terminal, BookOpen, Eye, X, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { adminAuthHeaders } from './AdminLayout';
+import AdminPromoHeroSection from '../../components/admin/AdminPromoHeroSection';
 
 export default function AdminOverviewPage() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [usageModal, setUsageModal] = useState(null); // { title, usedList, notUsedList }
+  const [usageSearch, setUsageSearch] = useState('');
 
   useEffect(() => {
     fetch('/api/admin/overview', { headers: adminAuthHeaders(), credentials: 'include' })
@@ -74,6 +77,9 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
+      {/* Admin Hero Section: Course Discount Poster Manager */}
+      <AdminPromoHeroSection />
+
       {/* Welcome Header */}
       <div className="rounded-xl border border-[#00e5ff]/20 bg-[#0B1221] p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -119,45 +125,103 @@ export default function AdminOverviewPage() {
 
       {/* Simulations & Courses Utilization + Lowest Rated Simulator */}
       <div className="grid md:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-5 space-y-3 text-xs">
-          <div className="flex items-center gap-2 text-sm font-bold text-white">
-            <Terminal className="w-4 h-4 text-[#00e5ff]" />
-            <span>Simulations Usage</span>
-          </div>
-          <div className="flex gap-4">
-            <div>
-              <div className="text-[#8899A6]">Used</div>
-              <div className="text-xl font-bold text-[#00ff9c]">{s.simulationsUsedCount ?? 0}</div>
+        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-5 flex flex-col justify-between gap-3 text-xs">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <Terminal className="w-4 h-4 text-[#00e5ff]" />
+                <span>Simulations Usage</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUsageSearch('');
+                  setUsageModal({
+                    title: 'Simulations Usage Breakdown',
+                    usedList: s.simulationsUsedList || [],
+                    notUsedList: s.simulationsNotUsedList || [],
+                  });
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#00e5ff]/10 border border-[#00e5ff]/30 text-[#00e5ff] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-[#00e5ff]/20 transition"
+              >
+                <Eye className="w-3 h-3" />
+                View More
+              </button>
             </div>
-            <div>
-              <div className="text-[#8899A6]">Not Used</div>
-              <div className="text-xl font-bold text-amber-300">{s.simulationsNotUsedCount ?? 0}</div>
+            <div className="flex gap-4">
+              <div>
+                <div className="text-[#8899A6]">Used</div>
+                <div className="text-xl font-bold text-[#00ff9c]">{s.simulationsUsedCount ?? 0}</div>
+              </div>
+              <div>
+                <div className="text-[#8899A6]">Not Used</div>
+                <div className="text-xl font-bold text-amber-300">{s.simulationsNotUsedCount ?? 0}</div>
+              </div>
             </div>
-          </div>
-          <div className="text-[11px] text-[#8899A6] space-y-1">
-            <div><strong className="text-[#00ff9c]">Used:</strong> {(s.simulationsUsedList || []).join(', ') || 'None yet'}</div>
-            <div><strong className="text-amber-300">Not Used:</strong> {(s.simulationsNotUsedList || []).join(', ') || 'All used'}</div>
+            <div className="text-[11px] text-[#8899A6] space-y-1.5">
+              <div>
+                <strong className="text-[#00ff9c]">Used:</strong>{' '}
+                {(s.simulationsUsedList || []).length > 0
+                  ? `${(s.simulationsUsedList || []).slice(0, 3).join(', ')}${(s.simulationsUsedList || []).length > 3 ? ` (+${(s.simulationsUsedList || []).length - 3} more)` : ''}`
+                  : 'None yet'}
+              </div>
+              <div>
+                <strong className="text-amber-300">Not Used:</strong>{' '}
+                {(s.simulationsNotUsedList || []).length > 0
+                  ? `${(s.simulationsNotUsedList || []).slice(0, 3).join(', ')}${(s.simulationsNotUsedList || []).length > 3 ? ` (+${(s.simulationsNotUsedList || []).length - 3} more)` : ''}`
+                  : 'All used'}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-5 space-y-3 text-xs">
-          <div className="flex items-center gap-2 text-sm font-bold text-white">
-            <BookOpen className="w-4 h-4 text-[#00ff9c]" />
-            <span>Courses Usage</span>
-          </div>
-          <div className="flex gap-4">
-            <div>
-              <div className="text-[#8899A6]">Used</div>
-              <div className="text-xl font-bold text-[#00ff9c]">{s.coursesUsedCount ?? 0}</div>
+        <div className="rounded-xl border border-white/10 bg-[#0B1221] p-5 flex flex-col justify-between gap-3 text-xs">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <BookOpen className="w-4 h-4 text-[#00ff9c]" />
+                <span>Courses Usage</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUsageSearch('');
+                  setUsageModal({
+                    title: 'All 40 Courses Usage Breakdown',
+                    usedList: s.coursesUsedList || [],
+                    notUsedList: s.coursesNotUsedList || [],
+                  });
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#00ff9c]/10 border border-[#00ff9c]/30 text-[#00ff9c] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-[#00ff9c]/20 transition"
+              >
+                <Eye className="w-3 h-3" />
+                View More
+              </button>
             </div>
-            <div>
-              <div className="text-[#8899A6]">Not Used</div>
-              <div className="text-xl font-bold text-amber-300">{s.coursesNotUsedCount ?? 0}</div>
+            <div className="flex gap-4">
+              <div>
+                <div className="text-[#8899A6]">Used</div>
+                <div className="text-xl font-bold text-[#00ff9c]">{s.coursesUsedCount ?? 0}</div>
+              </div>
+              <div>
+                <div className="text-[#8899A6]">Not Used</div>
+                <div className="text-xl font-bold text-amber-300">{s.coursesNotUsedCount ?? 0}</div>
+              </div>
             </div>
-          </div>
-          <div className="text-[11px] text-[#8899A6] space-y-1">
-            <div><strong className="text-[#00ff9c]">Used:</strong> {(s.coursesUsedList || []).join(', ') || 'None yet'}</div>
-            <div><strong className="text-amber-300">Not Used:</strong> {(s.coursesNotUsedList || []).join(', ') || 'All used'}</div>
+            <div className="text-[11px] text-[#8899A6] space-y-1.5">
+              <div>
+                <strong className="text-[#00ff9c]">Used:</strong>{' '}
+                {(s.coursesUsedList || []).length > 0
+                  ? `${(s.coursesUsedList || []).slice(0, 4).join(', ')}${(s.coursesUsedList || []).length > 4 ? ` (+${(s.coursesUsedList || []).length - 4} more)` : ''}`
+                  : 'None yet'}
+              </div>
+              <div>
+                <strong className="text-amber-300">Not Used:</strong>{' '}
+                {(s.coursesNotUsedList || []).length > 0
+                  ? `${(s.coursesNotUsedList || []).slice(0, 4).join(', ')}${(s.coursesNotUsedList || []).length > 4 ? ` (+${(s.coursesNotUsedList || []).length - 4} more)` : ''}`
+                  : 'All used'}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -255,6 +319,91 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       </div>
+
+      {usageModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl border border-[#00e5ff]/30 bg-[#0B1221] shadow-2xl overflow-hidden">
+            <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#070B14]">
+              <div>
+                <h3 className="text-sm font-bold text-white">{usageModal.title}</h3>
+                <p className="text-[11px] text-[#8899A6]">
+                  <span className="text-[#00ff9c] font-semibold">{usageModal.usedList.length} Used</span> &middot;{' '}
+                  <span className="text-amber-300 font-semibold">{usageModal.notUsedList.length} Not Used</span>
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#8899A6] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={usageSearch}
+                    onChange={(e) => setUsageSearch(e.target.value)}
+                    placeholder="Filter list..."
+                    className="pl-8 pr-3 py-1.5 rounded-lg bg-[#050810] border border-white/10 text-xs text-white focus:outline-none focus:border-[#00e5ff]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUsageModal(null)}
+                  className="p-1.5 rounded-lg border border-white/10 text-[#8899A6] hover:text-white"
+                  aria-label="Close modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-5 text-xs">
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#00ff9c]">
+                  Used ({usageModal.usedList.filter((x) => x.toLowerCase().includes(usageSearch.trim().toLowerCase())).length})
+                </div>
+                {usageModal.usedList.filter((x) => x.toLowerCase().includes(usageSearch.trim().toLowerCase())).length > 0 ? (
+                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {usageModal.usedList
+                      .filter((x) => x.toLowerCase().includes(usageSearch.trim().toLowerCase()))
+                      .map((name) => (
+                        <div
+                          key={`u-${name}`}
+                          className="rounded-lg border border-[#00ff9c]/30 bg-[#00ff9c]/10 px-3 py-2 text-white font-medium truncate"
+                          title={name}
+                        >
+                          {name}
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <div className="text-[#8899A6] italic">None used yet.</div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  Not Used ({usageModal.notUsedList.filter((x) => x.toLowerCase().includes(usageSearch.trim().toLowerCase())).length})
+                </div>
+                {usageModal.notUsedList.filter((x) => x.toLowerCase().includes(usageSearch.trim().toLowerCase())).length > 0 ? (
+                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {usageModal.notUsedList
+                      .filter((x) => x.toLowerCase().includes(usageSearch.trim().toLowerCase()))
+                      .map((name, i) => (
+                        <div
+                          key={`n-${name}`}
+                          className="rounded-lg border border-white/10 bg-[#050810] px-3 py-2 text-[#E0E6ED] flex items-center gap-2"
+                          title={name}
+                        >
+                          <span className="text-[10px] text-amber-300/80 font-mono shrink-0">{i + 1}.</span>
+                          <span className="truncate">{name}</span>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <div className="text-[#8899A6] italic">All items used!</div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,11 @@
 import pymongo
 from database.connection import get_db, get_in_memory_store
 from database.seed.academy_topics_data import RANSOMWARE_TOPICS
+from database.seed.course_books_part1 import CURRICULUM_PART1
+from database.seed.course_books_part2 import CURRICULUM_PART2
+from database.seed.course_books_part3 import CURRICULUM_PART3
+
+ALL_BOOK_CURRICULUM = {**CURRICULUM_PART1, **CURRICULUM_PART2, **CURRICULUM_PART3}
 
 # Exact 40 Cybersecurity Courses
 COURSE_SPECS_40 = [
@@ -112,78 +117,81 @@ def _build_course_topics(slug, title, category, summary):
         return list(RANSOMWARE_TOPICS)
 
     cfg = CATEGORY_SIM_DEFAULTS.get(category, CATEGORY_SIM_DEFAULTS['Enterprise'])
-    attack_templates = [
-        ('Attack concepts', f'Core mechanics of {title}: how threat actors abuse weaknesses in {cfg["asset"]} and why early visibility matters.'),
-        ('Attack lifecycle', f'End-to-end {title} lifecycle from reconnaissance and delivery through execution and impact in a controlled environment.'),
-        ('Attack techniques', f'Common {title} TTPs, MITRE ATT&CK patterns, and command-line or protocol indicators observed in telemetry.'),
-        ('Attack scenarios', f'Real-world {title} scenarios illustrating how minor misconfigurations escalate into major incidents.'),
-        ('Interactive safe attack simulation', f'Launch a safe, synthetic {title} simulation against {cfg["asset"]} using pre-built technique cards.'),
-        ('Attack analysis', f'Measure blast radius, affected assets, and telemetry footprints generated during a {title} incident.'),
-        ('Assessment', f'Verify your understanding of {title} attack vectors, indicators, and break-points.'),
-    ]
-    defense_templates = [
-        ('Threat detection', f'Behavioral and signature indicators that reveal {title} activity before widespread impact.'),
-        ('Attack identification', f'Distinguish true {title} alerts from benign operational noise on {cfg["asset"]}.'),
-        ('Security monitoring', f'Configure SIEM, EDR, or network sensors to continuously surface {title} anomalies.'),
-        ('Log analysis', f'Correlate authentication, process, or network logs (`{cfg["defenseCmds"][0]}`) to trace {title} root cause.'),
-        ('Incident investigation', f'Scope affected hosts/accounts, trace entry point, and preserve forensic evidence during a {title} incident.'),
-        ('Attack prevention', f'Apply preventive hardening controls (least privilege, patching, filtering, MFA) to block {title}.'),
-        ('Containment and recovery', f'Execute rapid containment (`{cfg["defenseCmds"][2]}`), eradicate persistence, and verify clean recovery.'),
-        ('Assessment', f'Complete a blue-team triage and recovery assessment for {title}.'),
-    ]
+    cur = ALL_BOOK_CURRICULUM.get(slug, {})
+    books = cur.get('books', ['OWASP Top 10 / MITRE ATT&CK Reference', 'NIST SP 800-61 Computer Security Incident Handling Guide'])
+    asset = cur.get('asset', cfg['asset'])
+    mechanism = cur.get('mechanism', summary)
+    telemetry = cur.get('telemetry', f'Inspect process, auth, and network telemetry on {asset}.')
+    attack_cards = cur.get('attackCards', cfg['attackCards'])
+    defense_cmds = cur.get('defenseCmds', cfg['defenseCmds'])
+    attack_topics = cur.get('attackTopics', [])
+    defense_topics = cur.get('defenseTopics', [])
+    quiz_bank = cur.get('quiz', [])
+    domain_keywords = cur.get('practicalKeywords', ['detect', 'contain', 'monitor', 'log', 'patch', 'verify'])
 
     level_notes = {
-        'beginner': 'Focuses on foundational concepts, clear visual flows, and guided introductory exercises.',
-        'intermediate': 'Focuses on practical investigation, log correlation, security tooling, and multi-step scenarios.',
-        'advanced': 'Focuses on enterprise-scale threat hunting, forensic artifacts, evasion analysis, and resilient architecture.',
+        'beginner': 'Foundations & Threat Anatomy — builds core mental models, clear visual packet/host flows, and guided first-principles exercises.',
+        'intermediate': 'Applied Investigation & Tooling — correlates multi-source telemetry, inspects protocol/code artifacts, and practices targeted controls.',
+        'advanced': 'Enterprise Architecture & Evasion Hunting — evaluates filter bypasses, threat-hunting hypotheses, and resilient zero-trust containment.',
     }
 
     topics = []
-    for mode, templates in (('attack', attack_templates), ('defense', defense_templates)):
+    for mode, templates in (('attack', attack_topics), ('defense', defense_topics)):
         for level in ('beginner', 'intermediate', 'advanced'):
-            for idx, (t_name, t_desc) in enumerate(templates, start=1):
+            for idx, (t_name, t_desc, t_detail) in enumerate(templates, start=1):
                 tid = _slug_to_id(slug, mode, level, idx)
+                cmd_ref = defense_cmds[(idx - 1) % len(defense_cmds)]
+                card_ref = attack_cards[(idx - 1) % len(attack_cards)]
+                books_str = ' | '.join(books)
+
                 lesson = (
                     f"{t_desc}\n\n"
-                    f"Skill Focus ({level.title()}): {level_notes[level]}\n\n"
-                    f"Simulated Lab Context: Target asset {cfg['asset']}. "
-                    f"Key command/telemetry reference: `{cfg['defenseCmds'][idx % len(cfg['defenseCmds'])]}`."
+                    f"Technical Depth ({t_name}):\n{t_detail}\n\n"
+                    f"Core Mechanism & Architecture ({title}):\n{mechanism}\n\n"
+                    f"Telemetry & Indicators ({asset}):\n{telemetry}\n\n"
+                    f"{level.title()} Track Focus: {level_notes[level]}\n"
+                    f"Lab Reference Control / MITRE Card: {card_ref[0]} ({card_ref[2]}) | Defense Step: `{cmd_ref}`\n\n"
+                    f"Textbook & Standard References: {books_str}"
                 )
+
                 diagram_steps = [
-                    {'step': '1. RECON / ENTRY', 'detail': f'{title} initial trigger on {cfg["asset"]}', 'color': 'cyan'},
-                    {'step': '2. EXECUTION', 'detail': f'{cfg["attackCards"][1][0]} ({level})', 'color': 'amber'},
-                    {'step': '3. TELEMETRY', 'detail': f'Log alert: {cfg["defenseCmds"][0]}', 'color': 'red'},
-                    {'step': '4. CONTROL', 'detail': f'Mitigation: {cfg["defenseCmds"][2]}', 'color': 'emerald'},
+                    {'step': '1. TARGET & EXPOSURE', 'detail': f'{asset} ({card_ref[2]})', 'color': 'cyan'},
+                    {'step': '2. MECHANISM', 'detail': f'{card_ref[0]}: {card_ref[1]}', 'color': 'amber'},
+                    {'step': '3. TELEMETRY SIGNAL', 'detail': telemetry[:95] + ('...' if len(telemetry) > 95 else ''), 'color': 'red'},
+                    {'step': '4. HARDENING & CONTROL', 'detail': cmd_ref, 'color': 'emerald'},
                 ]
-                exercises = [
-                    {
+
+                exercises = []
+                if quiz_bank:
+                    q_a = quiz_bank[(idx - 1) % len(quiz_bank)]
+                    q_b = quiz_bank[idx % len(quiz_bank)]
+                    exercises.append({
                         'id': f'{tid}-q1',
-                        'question': f'[{level.title()} - {mode.title()}] Which statement accurately describes {title} ({t_name})?',
-                        'options': [
-                            f'It targets {cfg["asset"]} and is mitigated through layered detection and containment',
-                            'It only affects disconnected hardware',
-                            'It requires disabling all logging to fix',
-                            'It is unrelated to security monitoring'
-                        ],
+                        'question': f"[{level.title()} - {t_name}] {q_a[0]}",
+                        'options': list(q_a[1]),
+                        'correctOption': q_a[2],
+                        'explanation': q_a[3],
+                    })
+                    if q_b[0] != q_a[0]:
+                        exercises.append({
+                            'id': f'{tid}-q2',
+                            'question': q_b[0],
+                            'options': list(q_b[1]),
+                            'correctOption': q_b[2],
+                            'explanation': q_b[3],
+                        })
+                else:
+                    exercises.append({
+                        'id': f'{tid}-q1',
+                        'question': f'[{level.title()}] Which control directly mitigates {title} ({t_name})?',
+                        'options': [cmd_ref, 'Disable logging', 'Expose admin ports', 'Ignore alerts'],
                         'correctOption': 0,
-                        'explanation': f'{title} requires layered visibility and targeted containment on {cfg["asset"]}.',
-                    },
-                    {
-                        'id': f'{tid}-q2',
-                        'question': f'Which defender action directly helps investigate or contain {title}?',
-                        'options': [
-                            f'Run `{cfg["defenseCmds"][0]}` and apply `{cfg["defenseCmds"][2]}`',
-                            'Ignore alerts and clear audit logs',
-                            'Expose all internal ports publicly',
-                            'Disable authentication controls'
-                        ],
-                        'correctOption': 0,
-                        'explanation': f'Inspecting telemetry (`{cfg["defenseCmds"][0]}`) and containing early stops {title} impact.',
-                    },
-                ]
+                        'explanation': f'Applying `{cmd_ref}` addresses {title} directly.',
+                    })
+
                 practical = {
-                    'prompt': f'In the {cfg["asset"]} sandbox, what key action or control addresses {title} during {t_name}?',
-                    'keywords': ['contain', 'isolat', 'log', 'monitor', 'patch', 'mfa', 'filter', 'block', 'sanitiz', 'detect', 'restore', 'verify', 'encrypt', 'segment'],
+                    'prompt': f'In the {asset} sandbox for "{t_name}", describe the key technical indicator or defensive control (e.g., `{cmd_ref}`) that addresses {title}.',
+                    'keywords': list(dict.fromkeys(list(domain_keywords) + ['contain', 'isolat', 'log', 'monitor', 'patch', 'verify', 'detect', 'block', 'tls', 'auth'])),
                 }
                 topics.append({
                     'id': tid,
@@ -194,6 +202,7 @@ def _build_course_topics(slug, title, category, summary):
                     'title': t_name,
                     'summary': t_desc,
                     'lesson': lesson,
+                    'bookRefs': books,
                     'diagramSteps': diagram_steps,
                     'exercises': exercises,
                     'practical': practical,
@@ -211,6 +220,12 @@ def build_all_40_courses_and_topics():
         topics = _build_course_topics(slug, title, category, desc)
         all_topics.extend(topics)
         cfg = CATEGORY_SIM_DEFAULTS.get(category, CATEGORY_SIM_DEFAULTS['Enterprise'])
+        cur = ALL_BOOK_CURRICULUM.get(slug, {})
+        books = cur.get('books', ['OWASP / MITRE ATT&CK Framework'])
+        asset = cur.get('asset', cfg['asset'])
+        attack_cards = cur.get('attackCards', cfg['attackCards'])
+        defense_cmds = cur.get('defenseCmds', cfg['defenseCmds'])
+
         courses.append({
             'id': slug,
             'slug': slug,
@@ -220,6 +235,7 @@ def build_all_40_courses_and_topics():
             'order': order_idx,
             'estimatedMinutes': minutes,
             'description': desc,
+            'bookReferences': books,
             'topicsCount': len(topics),
             'chaptersCount': len(topics),
             'topicsLabel': f'2 Modes × 3 Levels ({len(topics)} Topics)',
@@ -230,17 +246,18 @@ def build_all_40_courses_and_topics():
             'title': title,
             'subtitle': desc,
             'category': category,
-            'asset': cfg['asset'],
-            'attackCards': cfg['attackCards'],
-            'defenseCmds': cfg['defenseCmds'],
+            'bookReferences': books,
+            'asset': asset,
+            'attackCards': attack_cards,
+            'defenseCmds': defense_cmds,
             'levels': [
-                {'id': 'beginner', 'title': 'Beginner', 'outcome': 'Fundamentals, basic concepts, introductory demonstrations, and simple simulations.'},
-                {'id': 'intermediate', 'title': 'Intermediate', 'outcome': 'Detailed attack concepts, practical investigation, security tools, and complex simulations.'},
-                {'id': 'advanced', 'title': 'Advanced', 'outcome': 'Advanced techniques, enterprise scenarios, forensic analysis, threat hunting, and complex defense simulations.'},
+                {'id': 'beginner', 'title': 'Beginner', 'outcome': f'Foundational {title} concepts, textbook anatomy, clear diagrams, and guided sandbox exercises.'},
+                {'id': 'intermediate', 'title': 'Intermediate', 'outcome': f'Applied {title} investigation, telemetry correlation, protocol/code inspection, and defensive controls.'},
+                {'id': 'advanced', 'title': 'Advanced', 'outcome': f'Enterprise {title} evasion analysis, forensic hunting, and hardened architectural defense.'},
             ],
             'modes': [
-                {'id': 'attack', 'title': 'Attack Mode', 'description': f'Study {title} concepts, lifecycle, techniques, and run a safe card-based simulation.'},
-                {'id': 'defense', 'title': 'Defense Mode', 'description': f'Detect {title} indicators, analyze logs, investigate incidents, contain threats, and verify recovery.'},
+                {'id': 'attack', 'title': 'Attack Mode', 'description': f'Study {title} mechanisms, attack techniques, and safe simulation on {asset}.'},
+                {'id': 'defense', 'title': 'Defense Mode', 'description': f'Detect {title} indicators, audit logs, remediate vulnerabilities, and verify containment on {asset}.'},
             ],
         }
     return courses, all_topics, metadata_map

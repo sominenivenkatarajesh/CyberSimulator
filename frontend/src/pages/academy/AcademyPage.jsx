@@ -141,7 +141,7 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
         setPaymentModal({
           status: 'processing',
           level: lvl,
-          amountInr: orderData.amountInr || expectedPrice,
+          amountInr: orderData.priceInr || orderData.amountInr || expectedPrice,
           courseTitle: orderData.courseTitle || metadata?.title || academyId,
           orderId: orderData.orderId,
           paymentId: rzpPayload.razorpay_payment_id,
@@ -161,7 +161,7 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
           setPaymentModal({
             status: 'success',
             level: lvl,
-            amountInr: orderData.amountInr || expectedPrice,
+            amountInr: orderData.priceInr || orderData.amountInr || expectedPrice,
             courseTitle: orderData.courseTitle || metadata?.title || academyId,
             orderId: orderData.orderId,
             paymentId: rzpPayload.razorpay_payment_id,
@@ -174,7 +174,7 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
           setPaymentModal({
             status: 'failed',
             level: lvl,
-            amountInr: orderData.amountInr || expectedPrice,
+            amountInr: orderData.priceInr || orderData.amountInr || expectedPrice,
             courseTitle: orderData.courseTitle || metadata?.title || academyId,
             orderId: orderData.orderId,
             paymentId: rzpPayload.razorpay_payment_id,
@@ -199,7 +199,7 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
         setPaymentModal({
           status: 'failed',
           level: lvl,
-          amountInr: orderData.amountInr || expectedPrice,
+          amountInr: orderData.priceInr || orderData.amountInr || expectedPrice,
           courseTitle: orderData.courseTitle || metadata?.title || academyId,
           orderId: orderData.orderId,
           message: errText,
@@ -230,7 +230,7 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
         setPaymentModal({
           status: 'failed',
           level: lvl,
-          amountInr: orderData.amountInr || expectedPrice,
+          amountInr: orderData.priceInr || orderData.amountInr || expectedPrice,
           courseTitle: orderData.courseTitle || metadata?.title || academyId,
           orderId: orderData.orderId,
           paymentId: resp?.error?.metadata?.payment_id || null,
@@ -305,6 +305,16 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
             <SandboxBadge />
           </div>
           <p className="text-xs text-[#8899A6]">{metadata.subtitle}</p>
+          {Array.isArray(metadata.bookReferences) && metadata.bookReferences.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[10px] uppercase tracking-wider text-[#8899A6]">Books &amp; Standards:</span>
+              {metadata.bookReferences.map((bk) => (
+                <span key={bk} className="text-[10px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[#E0E6ED]">
+                  {bk}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-5">
@@ -335,9 +345,19 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
           return (
             <div key={lvl.id} className="rounded-xl border border-white/10 bg-[#0B1221] p-4 flex flex-col justify-between gap-3 text-xs">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-white">{lvl.title}</span>
-                  <span className="text-sm font-bold text-[#00e5ff]">₹{acc.priceInr}</span>
+                  <div className="flex items-center gap-1.5">
+                    {acc.discountPercent > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#00ff9c]/15 border border-[#00ff9c]/40 text-[#00ff9c] font-bold">
+                        {acc.discountPercent}% OFF
+                      </span>
+                    )}
+                    {acc.discountPercent > 0 && acc.basePriceInr && (
+                      <span className="text-xs line-through text-[#8899A6]">₹{acc.basePriceInr}</span>
+                    )}
+                    <span className="text-sm font-bold text-[#00e5ff]">₹{acc.priceInr}</span>
+                  </div>
                 </div>
                 {acc.unlocked ? (
                   <div className={`text-[11px] font-semibold ${acc.expiringSoon ? 'text-amber-300' : 'text-[#00ff9c]'}`}>

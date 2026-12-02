@@ -10,6 +10,7 @@ from database.models.user import sanitize_user
 from app.middleware.auth import require_admin, get_current_user_from_req
 from app.services.mailer import send_email
 from database.seed.courses import DATA_PATH as COURSES_DATA_PATH
+from database.seed.cyber_courses_catalog import ALL_40_METADATA
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -990,3 +991,165 @@ def admin_get_payments():
         filtered.append(d)
 
     return jsonify({'success': True, 'payments': filtered, 'summary': summary})
+
+
+def _valid_poster_image(val):
+    if not val:
+        return ''
+    s = str(val).strip()
+    if len(s) > 600000:
+        return None
+    if s.startswith(('https://', 'http://')):
+        return s
+    if s.startswith(('data:image/png;base64,', 'data:image/jpeg;base64,', 'data:image/jpg;base64,', 'data:image/webp;base64,', 'data:image/gif;base64,')):
+        return s
+    return None
+
+
+@admin_bp.route('/promotions', methods=['GET'])
+@require_admin
+def admin_get_promotions():
+    db = get_db()
+    if db is not None:
+        docs = [_serialize_doc(d) for d in db.course_promotions.find({}).sort('createdAt', -1)]
+    else:
+        docs = [dict(d) for d in get_in_memory_store().get('course_promotions', [])]
+        docs.sort(key=lambda x: x.get('createdAt') or '', reverse=True)
+
+    for d in docs:
+        slug = d.get('courseSlug') or 'all'
+        d['courseTitle'] = 'All 40 Courses' if slug == 'all' else ALL_40_METADATA.get(slug, {}).get('title', slug)
+
+    courses_options = [{'slug': s, 'title': m.get('title', s)} for s, m in sorted(ALL_40_METADATA.items(), key=lambda kv: kv[1].get('title', kv[0]))]
+    return jsonify({'success': True, 'promotions': docs, 'courses': courses_options})
+
+
+@admin_bp.route('/promotions', methods=['POST'])
+@require_admin
+def admin_create_promotion():
+    admin_user = get_current_user_from_req()
+    data = request.get_json() or {}
+    title = (data.get('title') or '').strip()
+    subtitle = (data.get('subtitle') or '').strip()
+    course_slug = (data.get('courseSlug') or 'all').strip()
+    if course_slug == 'ransomware-defense':
+        course_slug = 'ransomware'
+    level = (data.get('level') or 'all').strip().lower()
+    theme = (data.get('theme') or 'cyan').strip().lower()
+    expires_at = (data.get('expiresAt') or '').strip()
+    active = bool(data.get('active', True))
+
+    try:
+        discount_pct = int(data.get('discountPercent', 0))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'Discount percent must be a number between 0 and 90.'}), 400
+
+    if not title or len(title) > 120:
+        return jsonify({'success': False, 'error': 'Headline title (1-120 chars) is required.'}), 400
+    if len(subtitle) > 240:
+        return jsonify({'success': False, 'error': 'Subtitle must be under 240 characters.'}), 400
+    if course_slug != 'all' and course_slug not in ALL_40_METADATA:
+        return jsonify({'success': False, 'error': 'Invalid course selection.'}), 400
+    if level not in ('all', 'beginner', 'intermediate', 'advanced'):
+        return jsonify({'success': False, 'error': 'Invalid level selection.'}), 400
+    if discount_pct < 0 or discount_pct > 90:
+        return jsonify({'success': False, 'error': 'Discount percent must be between 0 and 90.'}), 400
+    if theme not in ('cyan', 'crimson', 'emerald', 'purple'):
+        theme = 'cyan'
+
+    poster_image = _valid_poster_image(data.get('posterImage'))
+    if poster_image is None:
+        return jsonify({'success': False, 'error': 'Poster image must be a valid image URL or uploaded PNG/JPG/WebP under 400 KB.'}), 400
+
+    badge_text = (data.get('badgeText') or '').strip()[:32]
+    if not badge_text:
+        badge_text = f'{discount_pct}% OFF' if discount_pct > 0 else 'FEATURED'
+
+    now_iso = datetime.datetime.utcnow().isoformat()
+    doc = {
+        'title': title,
+        'subtitle': subtitle,
+        'badgeText': badge_text,
+        'courseSlug': course_slug,
+        'level': level,
+        'discountPercent': discount_pct,
+        'theme': theme,
+        'posterImage': poster_image,
+        'expiresAt': expires_at,
+        'active': active,
+        'createdBy': admin_user.get('username', 'admin'),
+        'createdAt': now_iso,
+        'updatedAt': now_iso,
+    }
+
+    db = get_db()
+    if db is not None:
+        res = db.course_promotions.insert_one(dict(doc))
+        doc['id'] = str(res.inserted_id)
+    else:
+        import secrets
+        doc['id'] = f'promo_{secrets.token_hex(6)}'
+        get_in_memory_store().setdefault('course_promotions', []).append(doc)
+
+    doc['courseTitle'] = 'All 40 Courses' if course_slug == 'all' else ALL_40_METADATA.get(course_slug, {}).get('title', course_slug)
+    _log_admin_action(
+        admin_user,
+        action='promotion_create',
+        target_type='course_promotion',
+        target_id=doc['id'],
+        reason=f'{title} ({course_slug}:{level}, {discount_pct}% off)'
+    )
+    return jsonify({'success': True, 'promotion': doc}), 201
+
+
+@admin_bp.route('/promotions/<promo_id>', methods=['PATCH'])
+@require_admin
+def admin_update_promotion(promo_id):
+    admin_user = get_current_user_from_req()
+    data = request.get_json() or {}
+    updates = {'updatedAt': datetime.datetime.utcnow().isoformat()}
+    if 'active' in data:
+        updates['active'] = bool(data['active'])
+
+    db = get_db()
+    if db is not None:
+        try:
+            oid = ObjectId(promo_id)
+        except Exception:
+            return jsonify({'success': False, 'error': 'Invalid promotion ID.'}), 400
+        res = db.course_promotions.update_one({'_id': oid}, {'$set': updates})
+        if res.matched_count == 0:
+            return jsonify({'success': False, 'error': 'Promotion not found.'}), 404
+    else:
+        promos = get_in_memory_store().get('course_promotions', [])
+        rec = next((p for p in promos if p.get('id') == promo_id), None)
+        if not rec:
+            return jsonify({'success': False, 'error': 'Promotion not found.'}), 404
+        rec.update(updates)
+
+    _log_admin_action(admin_user, action='promotion_update', target_type='course_promotion', target_id=promo_id, reason=str(updates))
+    return jsonify({'success': True})
+
+
+@admin_bp.route('/promotions/<promo_id>', methods=['DELETE'])
+@require_admin
+def admin_delete_promotion(promo_id):
+    admin_user = get_current_user_from_req()
+    db = get_db()
+    if db is not None:
+        try:
+            oid = ObjectId(promo_id)
+        except Exception:
+            return jsonify({'success': False, 'error': 'Invalid promotion ID.'}), 400
+        res = db.course_promotions.delete_one({'_id': oid})
+        if res.deleted_count == 0:
+            return jsonify({'success': False, 'error': 'Promotion not found.'}), 404
+    else:
+        promos = get_in_memory_store().get('course_promotions', [])
+        before = len(promos)
+        get_in_memory_store()['course_promotions'] = [p for p in promos if p.get('id') != promo_id]
+        if len(get_in_memory_store()['course_promotions']) == before:
+            return jsonify({'success': False, 'error': 'Promotion not found.'}), 404
+
+    _log_admin_action(admin_user, action='promotion_delete', target_type='course_promotion', target_id=promo_id)
+    return jsonify({'success': True})

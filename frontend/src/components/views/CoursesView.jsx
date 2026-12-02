@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GraduationCap, Clock, Award, ChevronRight, Filter, Heart } from 'lucide-react';
 import { sound } from '../../utils/sound';
+import PromoHeroBanner from '../shared/PromoHeroBanner';
 
 export default function CoursesView({ onSelectCourse }) {
   const [courses, setCourses] = useState([]);
@@ -10,6 +11,7 @@ export default function CoursesView({ onSelectCourse }) {
   const [loading, setLoading] = useState(true);
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [ratingMap, setRatingMap] = useState({});
+  const [promos, setPromos] = useState([]);
 
   useEffect(() => {
     const token = sessionStorage.getItem('cyber_token');
@@ -38,6 +40,13 @@ export default function CoursesView({ onSelectCourse }) {
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.summaries) setRatingMap(data.summaries);
+      })
+      .catch(() => {});
+
+    fetch('/api/payments/promotions')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.promotions)) setPromos(data.promotions);
       })
       .catch(() => {});
   }, []);
@@ -84,8 +93,28 @@ export default function CoursesView({ onSelectCourse }) {
     }
   };
 
+  const getCourseDiscount = (slug) => {
+    let best = 0;
+    for (const p of promos) {
+      if ((p.courseSlug === 'all' || p.courseSlug === slug) && Number(p.discountPercent || 0) > best) {
+        best = Number(p.discountPercent);
+      }
+    }
+    return best;
+  };
+
   return (
     <div className="space-y-6">
+      {promos.length > 0 && (
+        <PromoHeroBanner
+          promo={promos[0]}
+          onSelectCourse={(path) => {
+            sound.click();
+            if (path.startsWith('/courses/')) onSelectCourse(path.replace('/courses/', ''));
+          }}
+        />
+      )}
+
       {/* Catalog Header & Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -156,6 +185,11 @@ export default function CoursesView({ onSelectCourse }) {
                   {c.level}
                 </span>
                 <div className="flex items-center gap-2">
+                  {getCourseDiscount(c.slug) > 0 && (
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#00ff9c]/15 border border-[#00ff9c]/40 text-[#00ff9c] font-bold">
+                      {getCourseDiscount(c.slug)}% OFF
+                    </span>
+                  )}
                   {ratingMap[c.slug] && (
                     <span className="text-[11px] font-mono text-amber-400 font-semibold">
                       ★ {ratingMap[c.slug].ratingAvg.toFixed(1)} ({ratingMap[c.slug].ratingCount})

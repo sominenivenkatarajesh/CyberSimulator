@@ -35,6 +35,7 @@ def ensure_indexes(db):
         db.ratings.create_index([('targetType', pymongo.ASCENDING), ('targetId', pymongo.ASCENDING), ('username', pymongo.ASCENDING)], unique=True)
         db.ratings.create_index([('hidden', pymongo.ASCENDING), ('createdAt', pymongo.DESCENDING)])
         db.admin_audit_log.create_index([('timestamp', pymongo.DESCENDING)])
+        db.course_promotions.create_index([('active', pymongo.ASCENDING), ('createdAt', pymongo.DESCENDING)])
         print("[DATABASE] Indexes verified.")
     except Exception as e:
         print(f"[DATABASE] Notice while creating indexes: {e}")

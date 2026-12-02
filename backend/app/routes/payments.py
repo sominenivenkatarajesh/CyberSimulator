@@ -42,6 +42,69 @@ def get_level_price(course_slug, level):
     return int(DEFAULT_LEVEL_PRICES.get(level, 199))
 
 
+def _serialize_promo(p):
+    out = {k: v for k, v in p.items() if k != '_id'}
+    if '_id' in p:
+        out['id'] = str(p['_id'])
+    elif 'id' in p:
+        out['id'] = str(p['id'])
+    slug = out.get('courseSlug') or 'all'
+    if slug == 'all':
+        out['courseTitle'] = 'All 40 Cyber Defense Courses'
+    else:
+        out['courseTitle'] = ALL_40_METADATA.get(slug, {}).get('title', slug)
+    return out
+
+
+def get_active_promotions(now_dt=None):
+    now_dt = now_dt or datetime.datetime.utcnow()
+    db = get_db()
+    if db is not None:
+        raw = list(db.course_promotions.find({'active': True}).sort('createdAt', -1))
+    else:
+        raw = [dict(p) for p in get_in_memory_store().get('course_promotions', []) if p.get('active')]
+        raw.sort(key=lambda x: x.get('createdAt') or '', reverse=True)
+
+    active = []
+    for p in raw:
+        exp = (p.get('expiresAt') or '').strip()
+        if exp:
+            try:
+                exp_str = exp if 'T' in exp else f"{exp}T23:59:59"
+                exp_dt = datetime.datetime.fromisoformat(exp_str.replace('Z', ''))
+                if exp_dt < now_dt:
+                    continue
+            except Exception:
+                pass
+        active.append(_serialize_promo(p))
+    return active
+
+
+def get_effective_level_price(course_slug, level):
+    slug = _norm_slug(course_slug)
+    base_price = get_level_price(slug, level)
+    promos = get_active_promotions()
+    best_discount = 0
+    best_promo = None
+    for p in promos:
+        p_slug = p.get('courseSlug') or 'all'
+        p_lvl = (p.get('level') or 'all').lower()
+        if p_slug not in ('all', slug):
+            continue
+        if p_lvl not in ('all', level):
+            continue
+        disc = int(p.get('discountPercent') or 0)
+        if disc > best_discount:
+            best_discount = min(90, max(0, disc))
+            best_promo = p
+
+    if best_discount > 0:
+        final_price = max(1, round(base_price * (100 - best_discount) / 100))
+    else:
+        final_price = base_price
+    return int(final_price), int(base_price), int(best_discount), best_promo
+
+
 def _evaluate_purchase_record(rec, now_dt):
     if not rec:
         return {
@@ -84,9 +147,12 @@ def get_user_course_access_map(username, course_slug, user_role='learner'):
     if user_role == 'admin':
         out = {}
         for lvl in VALID_LEVELS:
+            eff_price, base_price, disc_pct, _ = get_effective_level_price(slug, lvl)
             out[lvl] = {
                 'level': lvl,
-                'priceInr': get_level_price(slug, lvl),
+                'priceInr': eff_price,
+                'basePriceInr': base_price,
+                'discountPercent': disc_pct,
                 'accessDays': ACCESS_DAYS,
                 'unlocked': True,
                 'expired': False,
@@ -110,8 +176,11 @@ def get_user_course_access_map(username, course_slug, user_role='learner'):
     out = {}
     for lvl in VALID_LEVELS:
         ev = _evaluate_purchase_record(records.get(lvl), now_dt)
+        eff_price, base_price, disc_pct, _ = get_effective_level_price(slug, lvl)
         ev['level'] = lvl
-        ev['priceInr'] = get_level_price(slug, lvl)
+        ev['priceInr'] = eff_price
+        ev['basePriceInr'] = base_price
+        ev['discountPercent'] = disc_pct
         ev['accessDays'] = ACCESS_DAYS
         out[lvl] = ev
     return out
@@ -231,6 +300,22 @@ def _verify_razorpay_signature(order_id, payment_id, signature, secret):
     return hmac.compare_digest(expected, signature)
 
 
+@payments_bp.route('/promotions', methods=['GET'])
+def list_active_promotions():
+    promos = get_active_promotions()
+    for p in promos:
+        target_slug = p.get('courseSlug') or 'all'
+        target_lvl = (p.get('level') or 'all').lower()
+        sample_slug = 'trojan-horse' if target_slug == 'all' else target_slug
+        sample_lvl = 'beginner' if target_lvl == 'all' else target_lvl
+        base = get_level_price(sample_slug, sample_lvl)
+        disc = int(p.get('discountPercent') or 0)
+        p['sampleLevel'] = sample_lvl
+        p['basePriceInr'] = base
+        p['discountedPriceInr'] = max(1, round(base * (100 - disc) / 100)) if disc > 0 else base
+    return jsonify({'success': True, 'promotions': promos})
+
+
 @payments_bp.route('/course-access/<course_slug>', methods=['GET'])
 @require_auth
 def get_course_access(course_slug):
@@ -258,7 +343,7 @@ def create_payment_order():
     if slug not in ALL_40_METADATA or level not in VALID_LEVELS:
         return jsonify({'success': False, 'error': 'Valid courseSlug and level are required.'}), 400
 
-    price_inr = get_level_price(slug, level)
+    price_inr, base_price_inr, discount_percent, _ = get_effective_level_price(slug, level)
     amount_paise = price_inr * 100
     now_iso = datetime.datetime.utcnow().isoformat()
     notes = {'username': username, 'courseSlug': slug, 'level': level}
@@ -290,6 +375,8 @@ def create_payment_order():
         'level': level,
         'amountPaise': amount_paise,
         'priceInr': price_inr,
+        'basePriceInr': base_price_inr,
+        'discountPercent': discount_percent,
         'currency': 'INR',
         'status': 'created',
         'isDemo': is_demo,
@@ -312,6 +399,8 @@ def create_payment_order():
         'orderId': order_id,
         'amountPaise': amount_paise,
         'priceInr': price_inr,
+        'basePriceInr': base_price_inr,
+        'discountPercent': discount_percent,
         'currency': 'INR',
         'keyId': key_id,
         'isDemo': is_demo,

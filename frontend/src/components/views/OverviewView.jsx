@@ -14,11 +14,13 @@ import {
   Bug
 } from 'lucide-react';
 import { sound } from '../../utils/sound';
+import PromoHeroBanner from '../shared/PromoHeroBanner';
 
 export default function OverviewView({ user, onNavigate, onUnauthorized }) {
   const [stats, setStats] = useState(null);
   const [favorites, setFavorites] = useState({ malwareTopics: [], simulators: [] });
   const [inProgress, setInProgress] = useState([]);
+  const [promos, setPromos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -32,10 +34,11 @@ export default function OverviewView({ user, onNavigate, onUnauthorized }) {
       const headers = { 'X-Timezone': clientTz };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const [statsRes, favRes, progRes] = await Promise.all([
+      const [statsRes, favRes, progRes, promoRes] = await Promise.all([
         fetch(`/api/me/stats?tz=${encodeURIComponent(clientTz)}`, { headers, credentials: 'include' }),
         fetch('/api/me/favorites', { headers, credentials: 'include' }),
-        fetch('/api/me/learning-progress', { headers, credentials: 'include' })
+        fetch('/api/me/learning-progress', { headers, credentials: 'include' }),
+        fetch('/api/payments/promotions', { headers, credentials: 'include' })
       ]);
 
       if (statsRes.status === 401) {
@@ -70,6 +73,12 @@ export default function OverviewView({ user, onNavigate, onUnauthorized }) {
         const progData = await progRes.json();
         if (progData.success) {
           setInProgress(progData.inProgress || []);
+        }
+      }
+      if (promoRes?.ok) {
+        const promoData = await promoRes.json();
+        if (promoData.success) {
+          setPromos(promoData.promotions || []);
         }
       }
     } catch (err) {
@@ -164,6 +173,19 @@ export default function OverviewView({ user, onNavigate, onUnauthorized }) {
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
+
+      {/* ADMIN PUBLISHED COURSE DISCOUNT POSTERS */}
+      {promos.length > 0 && (
+        <div className="space-y-3">
+          {promos.slice(0, 2).map((promo) => (
+            <PromoHeroBanner
+              key={promo.id}
+              promo={promo}
+              onSelectCourse={(path) => { sound.click(); onNavigate(path); }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* 2. 4 STATS CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
