@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { History, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { History, Search, ShieldAlert, Activity } from 'lucide-react';
 import { adminAuthHeaders } from './AdminLayout';
@@ -29,7 +28,6 @@ export default function AdminAuditLogPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [loadingAudit, setLoadingAudit] = useState(true);
 
   // Unified Activity & Security Monitor state
@@ -53,7 +51,6 @@ export default function AdminAuditLogPage() {
   }, [searchParams]);
 
   const fetchLogs = useCallback(async () => {
-    setLoading(true);
     setLoadingAudit(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: '20' });
@@ -72,12 +69,10 @@ export default function AdminAuditLogPage() {
     } catch {
       // keep empty
     } finally {
-      setLoading(false);
       setLoadingAudit(false);
     }
   }, [adminFilter, actionFilter, dateFrom, dateTo, page]);
 
-  useEffect(() => { fetchLogs(); }, [fetchLogs]);
   const fetchActivity = useCallback(async () => {
     setLoadingAct(true);
     try {
@@ -124,41 +119,33 @@ export default function AdminAuditLogPage() {
   };
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0E1629] to-[#080E1B] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-      <div className="p-4 border-b border-white/[0.07] flex flex-wrap gap-2.5 items-center">
-        <div className="relative flex-1 min-w-[180px]">
-          <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={adminFilter}
-            onChange={(e) => { setAdminFilter(e.target.value); setPage(1); }}
-            placeholder="Filter by admin username..."
-            className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#050810] border border-white/10 text-xs text-white focus:outline-none focus:border-[#00e5ff]"
     <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => switchTab('audit')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${tab === 'audit'
-                    ? 'bg-[#00e5ff]/10 border-[#00e5ff]/35 text-[#00e5ff]'
-                    : 'bg-[#0B1221] border-white/[0.08] text-[#94A3B8] hover:text-white'
-                  }`}
-              >
-                <History className="w-3.5 h-3.5" /> Admin Audit Log
-              </button>
-              <button
-                type="button"
-                onClick={() => switchTab('activity')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${tab === 'activity'
-                    ? 'bg-rose-500/10 border-rose-500/35 text-rose-300'
-                    : 'bg-[#0B1221] border-white/[0.08] text-[#94A3B8] hover:text-white'
-                  }`}
-              >
-                <ShieldAlert className="w-3.5 h-3.5" /> Activity &amp; Security Events
-              </button>
-            </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => switchTab('audit')}
+          className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${
+            tab === 'audit'
+              ? 'bg-[#00e5ff]/10 border-[#00e5ff]/35 text-[#00e5ff]'
+              : 'bg-[#0B1221] border-white/[0.08] text-[#94A3B8] hover:text-white'
+          }`}
+        >
+          <History className="w-3.5 h-3.5" /> Admin Audit Log
+        </button>
+        <button
+          type="button"
+          onClick={() => switchTab('activity')}
+          className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${
+            tab === 'activity'
+              ? 'bg-rose-500/10 border-rose-500/35 text-rose-300'
+              : 'bg-[#0B1221] border-white/[0.08] text-[#94A3B8] hover:text-white'
+          }`}
+        >
+          <ShieldAlert className="w-3.5 h-3.5" /> Activity &amp; Security Events
+        </button>
+      </div>
 
-            {tab === 'audit' ? (
+      {tab === 'audit' ? (
         <div className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0E1629] to-[#080E1B] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
           <div className="p-4 border-b border-white/[0.07] flex flex-wrap gap-2.5 items-center">
             <div className="relative flex-1 min-w-[180px]">
@@ -227,56 +214,7 @@ export default function AdminAuditLogPage() {
             onNext={() => setPage((p) => p + 1)}
           />
         </div>
-        <input
-          type="text"
-          value={actionFilter}
-          onChange={(e) => { setActionFilter(e.target.value); setPage(1); }}
-          placeholder="Filter by action (e.g. suspend)..."
-          className="px-3 py-2 rounded-lg bg-[#050810] border border-white/10 text-xs text-white focus:outline-none focus:border-[#00e5ff]"
-        />
-        <input
-          type="date"
-          value={dateFrom}
-          onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-          className="px-3 py-2 rounded-lg bg-[#050810] border border-white/10 text-xs text-white"
-        />
-        <input
-          type="date"
-          value={dateTo}
-          onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-          className="px-3 py-2 rounded-lg bg-[#050810] border border-white/10 text-xs text-white"
-        />
-      </div>
-
-          {loading && logs.length === 0 ? (
-            <TableSkeleton rows={6} cols={5} />
-          ) : logs.length === 0 ? (
-            <EmptyState
-              icon={History}
-              title="No audit log records match filters"
-              description="Immutable administrative actions appear here automatically."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#060A14]/70 border-b border-white/[0.07] text-[#94A3B8] text-[11px] uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4 font-medium">Timestamp</th>
-                    <th className="py-3 px-4 font-medium">Admin</th>
-                    <th className="py-3 px-4 font-medium">Action</th>
-                    <th className="py-3 px-4 font-medium">Target</th>
-                    <th className="py-3 px-4 font-medium">Reason</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {logs.map((log, idx) => (
-                <tr key={log.id || idx} className="hover:bg-white/[0.025] transition">
-                  <td className="py-2.5 px-4 font-mono text-[#94A3B8] whitespace-nowrap">{(log.timestamp || '').slice(0, 19).replace('T', ' ')}</td>
-                  <td className="py-2.5 px-4 font-mono text-purple-300">@{log.adminUsername}</td>
-                  <td className="py-2.5 px-4 font-mono text-[#00e5ff]">{log.action}</td>
-                  <td className="py-2.5 px-4 text-white">{log.targetType ? `${log.targetType}: ` : ''}{log.targetId}</td>
-                  <td className="py-2.5 px-4 text-[#CBD5E1]">{log.reason || '—'}</td>
-                </tr>
+      ) : (
         <div className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0E1629] to-[#080E1B] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
           <div className="p-4 border-b border-white/[0.07] space-y-3">
             <div className="flex flex-wrap gap-1.5">
@@ -294,8 +232,6 @@ export default function AdminAuditLogPage() {
                   {t.label}
                 </button>
               ))}
-            </tbody>
-          </table>
             </div>
             <div className="flex flex-wrap gap-2.5 items-center">
               <div className="relative flex-1 min-w-[180px]">
@@ -357,27 +293,17 @@ export default function AdminAuditLogPage() {
                   </div>
                 )}
 
-                <PaginationBar
-                  page={actPage}
-                  totalPages={actTotalPages}
-                  total={actTotal}
-                  showing={events.length}
-                  itemLabel="events"
-                  onPrev={() => setActPage((p) => p - 1)}
-                  onNext={() => setActPage((p) => p + 1)}
-                />
-            </div>
-          )}
-
-          <PaginationBar
-            page={page}
-            totalPages={totalPages}
-            total={total}
-            showing={logs.length}
-            itemLabel="audit events"
-            onPrev={() => setPage((p) => p - 1)}
-            onNext={() => setPage((p) => p + 1)}
-          />
+            <PaginationBar
+              page={actPage}
+              totalPages={actTotalPages}
+              total={actTotal}
+              showing={events.length}
+              itemLabel="events"
+              onPrev={() => setActPage((p) => p - 1)}
+              onNext={() => setActPage((p) => p + 1)}
+            />
         </div>
-        );
+      )}
+    </div>
+  );
 }
