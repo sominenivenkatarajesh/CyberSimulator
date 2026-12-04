@@ -25,10 +25,13 @@ def _has_completed_target(username, target_type, target_id):
             })
             return prog is not None
         if target_type == 'course':
-            course = db.courses.find_one({'$or': [{'slug': target_id}, {'id': target_id}]})
-            prog = db.progress.find_one({'username': username, 'courseId': target_id})
+            course = db.courses.find_one({'$or': [{'slug': target_id}, {'id': target_id}]}, {'chapters': 1})
+            prog = db.progress.find_one({'username': username, 'courseId': {'$in': [target_id, f'academy:{target_id}']}})
             if not prog:
                 return False
+            if prog.get('courseId', '').startswith('academy:'):
+                completed_topics = prog.get('completedTopics') or []
+                return len(completed_topics) > 0
             total_ch = len(course.get('chapters', [])) if course else 0
             completed = prog.get('completedChapters', [])
             return total_ch > 0 and len(completed) >= total_ch

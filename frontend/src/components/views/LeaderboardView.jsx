@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Trophy, BookOpen, CheckCircle2, Shield, Award, HelpCircle } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Trophy, BookOpen, CheckCircle2, Shield, Award, HelpCircle, Crosshair } from 'lucide-react';
+import DetectionLabReportsTab from './DetectionLabReportsTab';
 
 function authHeaders() {
   const token = sessionStorage.getItem('cyber_token');
@@ -7,9 +9,26 @@ function authHeaders() {
 }
 
 export default function LeaderboardView({ user }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'detection' ? 'detection' : 'standings';
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [board, setBoard] = useState([]);
   const [myRank, setMyRank] = useState(null);
   const [intel, setIntel] = useState(null);
+
+  useEffect(() => {
+    const t = searchParams.get('tab') === 'detection' ? 'detection' : 'standings';
+    setActiveTab(t);
+  }, [searchParams]);
+
+  const switchTab = (nextTab) => {
+    setActiveTab(nextTab);
+    if (nextTab === 'detection') {
+      setSearchParams({ tab: 'detection' }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  };
 
   useEffect(() => {
     const headers = authHeaders();
@@ -40,16 +59,47 @@ export default function LeaderboardView({ user }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-orbitron font-extrabold text-white">
-          OPERATOR REPORTS &amp; GLOBAL RANKINGS
-        </h2>
-        <p className="text-xs font-mono text-[#8899A6] mt-1">
-          Personal performance report &amp; real-time MongoDB standings across all active cyber defenders.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-orbitron font-extrabold text-white">
+            OPERATOR REPORTS &amp; GLOBAL RANKINGS
+          </h2>
+          <p className="text-xs font-mono text-[#8899A6] mt-1">
+            Personal performance report &amp; real-time MongoDB standings across all active cyber defenders.
+          </p>
+        </div>
+
+        <div className="inline-flex p-1 rounded-xl bg-[#070C18] border border-white/10 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => switchTab('standings')}
+            className={`px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 transition-all ${
+              activeTab === 'standings'
+                ? 'bg-[#00F0FF]/15 text-[#00F0FF] border border-[#00F0FF]/40 font-bold'
+                : 'text-[#8899A6] hover:text-white border border-transparent'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" /> Standings &amp; Metrics
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab('detection')}
+            className={`px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 transition-all ${
+              activeTab === 'detection'
+                ? 'bg-[#00ff9c]/15 text-[#00ff9c] border border-[#00ff9c]/40 font-bold'
+                : 'text-[#8899A6] hover:text-white border border-transparent'
+            }`}
+          >
+            <Crosshair className="w-3.5 h-3.5" /> Detection Lab Attempts
+          </button>
+        </div>
       </div>
 
-      {/* User Rank Card */}
+      {activeTab === 'detection' ? (
+        <DetectionLabReportsTab />
+      ) : (
+        <>
+          {/* User Rank Card */}
       <div className="p-5 rounded-xl bg-gradient-to-r from-[#0A121E] to-[#070C18] border border-[#00F0FF]/30 flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
         <div className="flex items-center gap-3">
           <div className="p-3 rounded-lg bg-[#00F0FF]/10 border border-[#00F0FF]/40 text-[#00F0FF]">
@@ -159,6 +209,8 @@ export default function LeaderboardView({ user }) {
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

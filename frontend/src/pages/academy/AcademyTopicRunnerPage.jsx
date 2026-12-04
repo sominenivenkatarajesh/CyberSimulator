@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, Crosshair, ShieldCheck, Terminal, ChevronRight } from 'lucide-react';
 import SandboxBadge from '../../shared/SandboxBadge';
 import RatingSection from '../../components/shared/RatingSection';
+import { invalidateCache } from '../../utils/apiCache';
 
 function authHeaders(isJson = false) {
   const token = sessionStorage.getItem('cyber_token');
@@ -105,6 +106,14 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
     }
   }, [topic, academyId, isRansomware]);
 
+  const invalidateProgressCaches = () => {
+    const norm = academyId === 'ransomware-defense' ? 'ransomware' : academyId;
+    invalidateCache(`academy:${norm}`);
+    invalidateCache(`academy:${academyId}`);
+    invalidateCache('courses:list');
+    invalidateCache('overview:');
+  };
+
   const markStep = async (step) => {
     const elapsedSec = Math.max(1, Math.min(1800, Math.round((Date.now() - stepStartRef.current) / 1000)));
     stepStartRef.current = Date.now();
@@ -114,6 +123,7 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
       credentials: 'include',
       body: JSON.stringify({ step, durationSec: elapsedSec }),
     }).catch(() => {});
+    invalidateProgressCaches();
   };
 
   const handleLearnNext = async () => {
@@ -130,6 +140,7 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
     });
     const data = await res.json();
     setExFeedback(data);
+    if (data?.passed) invalidateProgressCaches();
   };
 
   const handleEvalPractical = async () => {
@@ -141,6 +152,7 @@ export default function AcademyTopicRunnerPage({ academyId: propAcademyId, baseP
     });
     const data = await res.json();
     setPrFeedback(data);
+    if (data?.passed) invalidateProgressCaches();
   };
 
   const handleRunAttackSim = async () => {

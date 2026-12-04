@@ -26,6 +26,8 @@ import { sound } from '../../utils/sound';
 import PromoHeroBanner from '../shared/PromoHeroBanner';
 import { CourseThumbnail } from '../shared/CourseArtwork';
 import { LearnerWeeklyBarChart, LearnerMonthlyAreaChart } from '../shared/LearnerCharts';
+import { peekCache, revalidateCache } from '../../utils/apiCache';
+import ContestedBadgesCard from './ContestedBadgesCard';
 
 function formatShortDate(iso) {
   if (!iso) return 'Just now';
@@ -45,88 +47,101 @@ function formatDuration(sec) {
 }
 
 export default function OverviewView({ user, onNavigate, onUnauthorized }) {
-  const [stats, setStats] = useState(null);
-  const [intel, setIntel] = useState(null);
-  const [favorites, setFavorites] = useState({ malwareTopics: [], simulators: [] });
-  const [inProgress, setInProgress] = useState([]);
-  const [promos, setPromos] = useState([]);
+  const cachedStats = peekCache('overview:stats', { ttlMs: 45000 })?.data;
+  const cachedIntel = peekCache('overview:intelligence', { ttlMs: 45000 })?.data;
+  const cachedFavs = peekCache('me:favorites', { ttlMs: 45000 })?.data;
+  const cachedProg = peekCache('overview:learning-progress', { ttlMs: 45000 })?.data;
+  const cachedPromos = peekCache('payments:promotions', { ttlMs: 60000 })?.data;
+
+  const [stats, setStats] = useState(() => cachedStats || null);
+  const [intel, setIntel] = useState(() => cachedIntel || null);
+  const [favorites, setFavorites] = useState(() => ({
+    malwareTopics: cachedFavs?.malwareTopics || [],
+    simulators: cachedFavs?.simulators || [],
+  }));
+  const [inProgress, setInProgress] = useState(() => cachedProg?.inProgress || []);
+  const [promos, setPromos] = useState(() => cachedPromos?.promotions || []);
   const [hubTab, setHubTab] = useState('analytics');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedStats);
   const [error, setError] = useState(null);
 
   const displayName = user?.fullname || user?.username || 'User';
   const displayHandle = user?.username ? `@${user.username}` : '@user';
 
-  const fetchDashboardData = useCallback(async () => {
+  const fetchDashboardData = useCallback(async (force = false) => {
     try {
       const clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const token = sessionStorage.getItem('cyber_token') || localStorage.getItem('cyber_token');
       const headers = { 'X-Timezone': clientTz };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const [statsRes, intelRes, favRes, progRes, promoRes] = await Promise.all([
-        fetch(`/api/me/stats?tz=${encodeURIComponent(clientTz)}`, { headers, credentials: 'include' }),
-        fetch('/api/me/intelligence', { headers, credentials: 'include' }),
-        fetch('/api/me/favorites', { headers, credentials: 'include' }),
-        fetch('/api/me/learning-progress', { headers, credentials: 'include' }),
-        fetch('/api/payments/promotions', { headers, credentials: 'include' }),
+      const fetchJson = async (url) => {
+        const res = await fetch(url, { headers, credentials: 'include' });
+        if (res.status === 401) {
+          if (onUnauthorized) onUnauthorized();
+          const e = new Error('Session expired. Please log in again.');
+          e.isUnauthorized = true;
+          throw e;
+        }
+        if (!res.ok) throw new Error(`Server returned status ${res.status}`);
+        return res.json();
+      };
+
+      const [statsWrap, intelWrap, favWrap, progWrap, promoWrap] = await Promise.all([
+        revalidateCache('overview:stats', async () => {
+          const d = await fetchJson(`/api/me/stats?tz=${encodeURIComponent(clientTz)}`);
+          return d.success && d.stats ? d.stats : null;
+        }, { ttlMs: 45000, force }),
+        revalidateCache('overview:intelligence', async () => {
+          const r = await fetch('/api/me/intelligence', { headers, credentials: 'include' });
+          if (!r.ok) return null;
+          const d = await r.json();
+          return d.success ? d : null;
+        }, { ttlMs: 45000, force }).catch(() => ({ data: null })),
+        revalidateCache('me:favorites', async () => {
+          const r = await fetch('/api/me/favorites', { headers, credentials: 'include' });
+          if (!r.ok) return null;
+          const d = await r.json();
+          return d.success ? d : null;
+        }, { ttlMs: 45000, force }).catch(() => ({ data: null })),
+        revalidateCache('overview:learning-progress', async () => {
+          const r = await fetch('/api/me/learning-progress', { headers, credentials: 'include' });
+          if (!r.ok) return null;
+          const d = await r.json();
+          return d.success ? d : null;
+        }, { ttlMs: 45000, force }).catch(() => ({ data: null })),
+        revalidateCache('payments:promotions', async () => {
+          const r = await fetch('/api/payments/promotions', { headers, credentials: 'include' });
+          if (!r.ok) return null;
+          const d = await r.json();
+          return d.success ? d : null;
+        }, { ttlMs: 60000, force }).catch(() => ({ data: null })),
       ]);
 
-      if (statsRes.status === 401) {
-        if (onUnauthorized) {
-          onUnauthorized();
-          return;
-        }
-        throw new Error('Session expired. Please log in again.');
-      }
-
-      if (!statsRes.ok) {
-        throw new Error(`Server returned status ${statsRes.status}`);
-      }
-
-      const statsData = await statsRes.json();
-      if (statsData.success && statsData.stats) {
-        setStats(statsData.stats);
+      if (statsWrap?.data) {
+        setStats(statsWrap.data);
         setError(null);
       }
-
-      if (intelRes?.ok) {
-        const intelData = await intelRes.json();
-        if (intelData.success) setIntel(intelData);
+      if (intelWrap?.data) setIntel(intelWrap.data);
+      if (favWrap?.data) {
+        setFavorites({
+          malwareTopics: favWrap.data.malwareTopics || [],
+          simulators: favWrap.data.simulators || [],
+        });
       }
-
-      if (favRes.ok) {
-        const favData = await favRes.json();
-        if (favData.success) {
-          setFavorites({
-            malwareTopics: favData.malwareTopics || [],
-            simulators: favData.simulators || [],
-          });
-        }
-      }
-
-      if (progRes.ok) {
-        const progData = await progRes.json();
-        if (progData.success) {
-          setInProgress(progData.inProgress || []);
-        }
-      }
-      if (promoRes?.ok) {
-        const promoData = await promoRes.json();
-        if (promoData.success) {
-          setPromos(promoData.promotions || []);
-        }
-      }
+      if (progWrap?.data) setInProgress(progWrap.data.inProgress || []);
+      if (promoWrap?.data) setPromos(promoWrap.data.promotions || []);
     } catch (err) {
+      if (err?.isUnauthorized) return;
       console.warn('[OVERVIEW] Error loading dashboard:', err);
-      setError(err.message || 'Unable to connect to telemetry service');
+      setError((prev) => prev || err.message || 'Unable to connect to telemetry service');
     } finally {
       setLoading(false);
     }
   }, [onUnauthorized]);
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchDashboardData(false);
   }, [fetchDashboardData]);
 
   if (loading) {
@@ -155,7 +170,7 @@ export default function OverviewView({ user, onNavigate, onUnauthorized }) {
         <h3 className="text-lg font-orbitron font-bold text-white">TELEMETRY LINK OFFLINE</h3>
         <p className="text-xs text-[#8899A6] max-w-md mx-auto">{error}</p>
         <button
-          onClick={() => { sound.click(); fetchDashboardData(); }}
+          onClick={() => { sound.click(); fetchDashboardData(true); }}
           className="px-4 py-2 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#00F0FF] hover:bg-[#00F0FF] hover:text-[#050810] text-xs font-bold inline-flex items-center gap-2"
         >
           <RotateCcw className="w-4 h-4" />
@@ -541,6 +556,8 @@ export default function OverviewView({ user, onNavigate, onUnauthorized }) {
           )}
         </section>
       </div>
+
+      <ContestedBadgesCard compact title="Contested Top 10 / Top 50 Course Badges" />
 
       {/* 4. LEARNER INTELLIGENCE HUB: ANALYTICS | ACHIEVEMENTS & XP | RECENT ACTIVITY */}
       <section className="p-5 rounded-xl bg-[#0A121E]/80 border border-[#00F0FF]/20 space-y-5">

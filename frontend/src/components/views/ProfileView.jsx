@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import ContestedBadgesCard from './ContestedBadgesCard';
 import {
   Check,
   AlertCircle,
@@ -803,6 +804,8 @@ export default function ProfileView({ user, onUpdateUser, onAccountDeleted }) {
           )}
         </div>
       </div>
+
+      {user?.role !== 'admin' && <ContestedBadgesCard />}
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">

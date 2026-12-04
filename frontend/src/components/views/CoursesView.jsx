@@ -16,6 +16,7 @@ import {
 import { sound } from '../../utils/sound';
 import PromoHeroBanner from '../shared/PromoHeroBanner';
 import { CourseThumbnail } from '../shared/CourseArtwork';
+import { peekCache, revalidateCache, setCachedEntry, invalidateCache } from '../../utils/apiCache';
 
 const ROADMAP_STAGES = [
   {
@@ -50,54 +51,90 @@ function computeModePct(comboProgress, modeKey) {
 
 export default function CoursesView({ onSelectCourse }) {
   const navigate = useNavigate();
-  const [courses, setCourses] = useState([]);
+  const cachedCourses = peekCache('courses:list', { ttlMs: 60000 });
+  const cachedFavs = peekCache('me:favorites', { ttlMs: 45000 });
+  const cachedRatings = peekCache('ratings:summary:course', { ttlMs: 60000 });
+  const cachedPromos = peekCache('payments:promotions', { ttlMs: 60000 });
+
+  const [courses, setCourses] = useState(() => cachedCourses?.data || []);
   const [filter, setFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [modeFilter, setModeFilter] = useState('ALL');
   const [completionFilter, setCompletionFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState('explore'); // 'explore' | 'roadmap'
-  const [loading, setLoading] = useState(true);
-  const [favoriteIds, setFavoriteIds] = useState([]);
-  const [ratingMap, setRatingMap] = useState({});
-  const [promos, setPromos] = useState([]);
+  const [loading, setLoading] = useState(() => !cachedCourses?.data);
+  const [favoriteIds, setFavoriteIds] = useState(() => cachedFavs?.data?.favoritesMalware || []);
+  const [ratingMap, setRatingMap] = useState(() => cachedRatings?.data || {});
+  const [promos, setPromos] = useState(() => cachedPromos?.data?.promotions || []);
 
   useEffect(() => {
+    let active = true;
     const token = sessionStorage.getItem('cyber_token');
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-    fetch('/api/courses', { headers, credentials: 'include' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.courses) {
-          setCourses(data.courses);
-        }
+    revalidateCache(
+      'courses:list',
+      async () => {
+        const res = await fetch('/api/courses', { headers, credentials: 'include' });
+        const data = await res.json();
+        return res.ok && data.success && Array.isArray(data.courses) ? data.courses : null;
+      },
+      { ttlMs: 60000 }
+    )
+      .then(({ data }) => {
+        if (active && Array.isArray(data)) setCourses(data);
       })
       .catch((err) => console.warn('Courses fetch error:', err))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    fetch('/api/me/favorites', { headers, credentials: 'include' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.favoritesMalware)) {
-          setFavoriteIds(data.favoritesMalware);
-        }
+    revalidateCache(
+      'me:favorites',
+      async () => {
+        const res = await fetch('/api/me/favorites', { headers, credentials: 'include' });
+        const data = await res.json();
+        return res.ok && data.success ? data : null;
+      },
+      { ttlMs: 45000 }
+    )
+      .then(({ data }) => {
+        if (active && Array.isArray(data?.favoritesMalware)) setFavoriteIds(data.favoritesMalware);
       })
       .catch(() => {});
 
-    fetch('/api/ratings/summary?targetType=course')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.summaries) setRatingMap(data.summaries);
+    revalidateCache(
+      'ratings:summary:course',
+      async () => {
+        const res = await fetch('/api/ratings/summary?targetType=course');
+        const data = await res.json();
+        return res.ok && data.success && data.summaries ? data.summaries : null;
+      },
+      { ttlMs: 60000 }
+    )
+      .then(({ data }) => {
+        if (active && data) setRatingMap(data);
       })
       .catch(() => {});
 
-    fetch('/api/payments/promotions')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.promotions)) setPromos(data.promotions);
+    revalidateCache(
+      'payments:promotions',
+      async () => {
+        const res = await fetch('/api/payments/promotions');
+        const data = await res.json();
+        return res.ok && data.success ? data : null;
+      },
+      { ttlMs: 60000 }
+    )
+      .then(({ data }) => {
+        if (active && Array.isArray(data?.promotions)) setPromos(data.promotions);
       })
       .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const toggleFavorite = async (e, slug) => {
@@ -124,6 +161,9 @@ export default function CoursesView({ onSelectCourse }) {
         setFavoriteIds(prev);
       } else if (Array.isArray(data.favoritesMalware)) {
         setFavoriteIds(data.favoritesMalware);
+        const curFav = peekCache('me:favorites')?.data || {};
+        setCachedEntry('me:favorites', { ...curFav, favoritesMalware: data.favoritesMalware });
+        invalidateCache('overview:');
       }
     } catch {
       setFavoriteIds(prev);

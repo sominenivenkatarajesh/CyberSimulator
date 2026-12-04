@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { sound } from '../utils/sound';
+import { clearApiCache } from '../utils/apiCache';
 
 const AuthContext = createContext(null);
 
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const forceExpireSession = useCallback(() => {
+    clearApiCache();
     clearStoredAuth();
     setUser(null);
     if (window.location.pathname !== '/login' && window.location.pathname !== '/register' && window.location.pathname !== '/forgot') {
@@ -101,6 +103,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = (userData, token = '') => {
+    clearApiCache();
     const formatted = {
       username: userData.username,
       fullname: userData.fullname || userData.username,
@@ -125,6 +128,7 @@ export function AuthProvider({ children }) {
   const logout = () => {
     sound.alert();
     fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    clearApiCache();
     clearStoredAuth();
     setUser(null);
   };

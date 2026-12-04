@@ -9,12 +9,14 @@ node_modules
 .venv
 */.venv
 __pycache__
-*/__pycache__
+**/__pycache__
 *.pyc
 dist
 build
 *.log
 logs
 .chrome-*
-docs/screenshots
+docs
+screenshots
+backend/tests
 legacy

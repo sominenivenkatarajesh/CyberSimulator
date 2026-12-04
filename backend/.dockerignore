@@ -1,5 +1,6 @@
 .venv
 __pycache__
+**/__pycache__
 *.pyc
 .env
 *.env
@@ -7,3 +8,7 @@ __pycache__
 !.env.example
 *.log
 .git
+tests
+screenshots
+.chrome-*
+dist

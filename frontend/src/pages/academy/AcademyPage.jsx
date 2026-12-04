@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Crosshair, ShieldCheck, Award, CheckCircle2, ChevronRight, RotateCcw, BookOpen, ArrowLeft, Lock, AlertTriangle, CreditCard, Loader2, XCircle, Receipt
 } from 'lucide-react';
 import SandboxBadge from '../../shared/SandboxBadge';
 import RatingSection from '../../components/shared/RatingSection';
+import { peekCache, setCachedEntry, revalidateCache, invalidateCache } from '../../utils/apiCache';
 
 function authHeaders(isJson = false) {
   const token = sessionStorage.getItem('cyber_token');
@@ -14,78 +15,245 @@ function authHeaders(isJson = false) {
   return h;
 }
 
+function normAcademyId(id) {
+  return id === 'ransomware-defense' ? 'ransomware' : id;
+}
+
+function avgModePct(comboProgress, modeKey) {
+  const lvls = ['beginner', 'intermediate', 'advanced'];
+  return Math.round(
+    lvls.reduce((acc, l) => acc + Number(comboProgress?.[`${l}:${modeKey}`]?.percent || 0), 0) / lvls.length
+  );
+}
+
+function buildCatalogFallback(normId) {
+  const cat = peekCache('courses:list', { ttlMs: 60000, staleMs: 600000 })?.data;
+  if (!Array.isArray(cat)) return null;
+  const c = cat.find((item) => normAcademyId(item.slug || item.id) === normId);
+  if (!c) return null;
+  const combos = c.comboProgress || {};
+  const levelPercents = {
+    beginner: Math.round(((combos['beginner:attack']?.percent || 0) + (combos['beginner:defense']?.percent || 0)) / 2),
+    intermediate: Math.round(((combos['intermediate:attack']?.percent || 0) + (combos['intermediate:defense']?.percent || 0)) / 2),
+    advanced: Math.round(((combos['advanced:attack']?.percent || 0) + (combos['advanced:defense']?.percent || 0)) / 2),
+  };
+  return {
+    isPreview: true,
+    metadata: {
+      academyId: normId,
+      title: c.title,
+      subtitle: c.description,
+      category: c.category,
+      bookReferences: c.bookReferences || [],
+      levels: [
+        { id: 'beginner', title: 'Beginner', outcome: `Foundational ${c.title} concepts, diagrams, and guided exercises.` },
+        { id: 'intermediate', title: 'Intermediate', outcome: `Applied ${c.title} investigation, protocol telemetry, and controls.` },
+        { id: 'advanced', title: 'Advanced', outcome: `Enterprise ${c.title} evasion analysis, hunting, and hardened defense.` },
+      ],
+      modes: [
+        { id: 'attack', title: 'Attack Mode', description: `Study ${c.title} mechanisms, attack techniques, and safe simulation.` },
+        { id: 'defense', title: 'Defense Mode', description: `Detect ${c.title} indicators, audit logs, and verify containment.` },
+      ],
+    },
+    overallPercent: c.userProgress || 0,
+    attackPercent: avgModePct(combos, 'attack'),
+    defensePercent: avgModePct(combos, 'defense'),
+    levelPercents,
+    comboProgress: combos,
+    accessLevels: c.accessLevels || {},
+    allSixCompleted: (c.userProgress || 0) >= 100,
+    lastMode: null,
+    lastLevel: null,
+  };
+}
+
 export default function AcademyPage({ academyId: propAcademyId, basePath, backTo = '/courses', backLabel = 'Back to Learning Path' }) {
   const params = useParams();
   const [searchParams] = useSearchParams();
   const queryMode = searchParams.get('mode');
   const queryLevel = searchParams.get('level');
   const academyId = propAcademyId || params.academyId || 'ransomware';
+  const normId = normAcademyId(academyId);
   const resolvedBasePath = basePath || `/courses/${academyId}`;
   const navigate = useNavigate();
 
-  const [metadata, setMetadata] = useState(null);
-  const [overallPercent, setOverallPercent] = useState(0);
-  const [attackPercent, setAttackPercent] = useState(0);
-  const [defensePercent, setDefensePercent] = useState(0);
-  const [levelPercents, setLevelPercents] = useState({});
-  const [comboProgress, setComboProgress] = useState({});
-  const [accessLevels, setAccessLevels] = useState({});
+  const initialHomeCache = peekCache(`academy:${normId}`, { ttlMs: 60000, staleMs: 300000 })?.data;
+  const initialSeed = initialHomeCache || buildCatalogFallback(normId);
+  const initialMode = (queryMode === 'attack' || queryMode === 'defense') ? queryMode : (initialSeed?.lastMode || null);
+  const initialLevel = ['beginner', 'intermediate', 'advanced'].includes(queryLevel) ? queryLevel : (initialSeed?.lastLevel || null);
+  const initialTopicsCache = initialMode && initialLevel
+    ? peekCache(`academy:${normId}:topics:${initialLevel}:${initialMode}`, { ttlMs: 60000, staleMs: 300000 })?.data
+    : null;
+
+  const [metadata, setMetadata] = useState(() => initialSeed?.metadata || null);
+  const [overallPercent, setOverallPercent] = useState(() => initialSeed?.overallPercent || 0);
+  const [attackPercent, setAttackPercent] = useState(() => initialSeed?.attackPercent || 0);
+  const [defensePercent, setDefensePercent] = useState(() => initialSeed?.defensePercent || 0);
+  const [levelPercents, setLevelPercents] = useState(() => initialSeed?.levelPercents || {});
+  const [comboProgress, setComboProgress] = useState(() => initialSeed?.comboProgress || {});
+  const [accessLevels, setAccessLevels] = useState(() => initialSeed?.accessLevels || {});
   const [payMsg, setPayMsg] = useState({ type: '', text: '' });
   const [payingLevel, setPayingLevel] = useState(null);
   const [paymentModal, setPaymentModal] = useState(null);
-  const [allSixCompleted, setAllSixCompleted] = useState(false);
-  const [selectedMode, setSelectedMode] = useState(null);
-  const [selectedLevel, setSelectedLevel] = useState(null);
-  const [topics, setTopics] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [allSixCompleted, setAllSixCompleted] = useState(() => Boolean(initialSeed?.allSixCompleted));
+  const [selectedMode, setSelectedMode] = useState(() => initialMode);
+  const [selectedLevel, setSelectedLevel] = useState(() => initialLevel);
+  const [topics, setTopics] = useState(() => initialTopicsCache || []);
+  const [loading, setLoading] = useState(() => !initialHomeCache);
+  const [homeSynced, setHomeSynced] = useState(() => Boolean(initialHomeCache));
   const [topicsLoading, setTopicsLoading] = useState(false);
+  const userPickedRef = useRef(false);
 
   useEffect(() => {
-    setLoading(true);
-    setSelectedMode(null);
-    setSelectedLevel(null);
-    fetch(`/api/academy/${encodeURIComponent(academyId)}`, { headers: authHeaders(), credentials: 'include' })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) {
-          setMetadata(data.metadata);
-          setOverallPercent(data.overallPercent || 0);
-          setAttackPercent(data.attackPercent || 0);
-          setDefensePercent(data.defensePercent || 0);
-          setLevelPercents(data.levelPercents || {});
-          setComboProgress(data.comboProgress || {});
-          setAccessLevels(data.accessLevels || {});
-          setAllSixCompleted(Boolean(data.allSixCompleted));
-          if (queryMode === 'attack' || queryMode === 'defense') setSelectedMode(queryMode);
-          else if (data.lastMode) setSelectedMode(data.lastMode);
-          if (['beginner', 'intermediate', 'advanced'].includes(queryLevel)) setSelectedLevel(queryLevel);
-          else if (data.lastLevel) setSelectedLevel(data.lastLevel);
+    let active = true;
+    userPickedRef.current = false;
+    const homeCacheKey = `academy:${normId}`;
+    const cachedHome = peekCache(homeCacheKey, { ttlMs: 60000, staleMs: 300000 });
+    const seed = cachedHome?.data || buildCatalogFallback(normId);
+
+    if (seed) {
+      setMetadata(seed.metadata);
+      setOverallPercent(seed.overallPercent || 0);
+      setAttackPercent(seed.attackPercent || 0);
+      setDefensePercent(seed.defensePercent || 0);
+      setLevelPercents(seed.levelPercents || {});
+      setComboProgress(seed.comboProgress || {});
+      setAccessLevels(seed.accessLevels || {});
+      setAllSixCompleted(Boolean(seed.allSixCompleted));
+      const nextMode = (queryMode === 'attack' || queryMode === 'defense') ? queryMode : (seed.lastMode || null);
+      const nextLevel = ['beginner', 'intermediate', 'advanced'].includes(queryLevel) ? queryLevel : (seed.lastLevel || null);
+      setSelectedMode(nextMode);
+      setSelectedLevel(nextLevel);
+      if (nextMode && nextLevel) {
+        const tc = peekCache(`academy:${normId}:topics:${nextLevel}:${nextMode}`, { ttlMs: 60000, staleMs: 300000 });
+        if (tc?.data) setTopics(tc.data);
+      }
+      setLoading(false);
+      setHomeSynced(Boolean(cachedHome?.data));
+      if (cachedHome?.isFresh) {
+        return () => { active = false; };
+      }
+    } else {
+      setMetadata(null);
+      setSelectedMode(queryMode === 'attack' || queryMode === 'defense' ? queryMode : null);
+      setSelectedLevel(['beginner', 'intermediate', 'advanced'].includes(queryLevel) ? queryLevel : null);
+      setTopics([]);
+      setLoading(true);
+      setHomeSynced(false);
+    }
+
+    const qs = new URLSearchParams();
+    if (queryMode === 'attack' || queryMode === 'defense') qs.set('mode', queryMode);
+    if (['beginner', 'intermediate', 'advanced'].includes(queryLevel)) qs.set('level', queryLevel);
+    const qsSuffix = qs.toString() ? `?${qs.toString()}` : '';
+
+    revalidateCache(
+      homeCacheKey,
+      async () => {
+        const r = await fetch(`/api/academy/${encodeURIComponent(normId)}${qsSuffix}`, {
+          headers: authHeaders(),
+          credentials: 'include',
+        });
+        const data = await r.json();
+        return r.ok && data.success ? data : null;
+      },
+      { ttlMs: 60000 }
+    )
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setMetadata(data.metadata);
+        setOverallPercent(data.overallPercent || 0);
+        setAttackPercent(data.attackPercent || 0);
+        setDefensePercent(data.defensePercent || 0);
+        setLevelPercents(data.levelPercents || {});
+        setComboProgress(data.comboProgress || {});
+        setAccessLevels(data.accessLevels || {});
+        setAllSixCompleted(Boolean(data.allSixCompleted));
+        const effMode = (queryMode === 'attack' || queryMode === 'defense') ? queryMode : (data.lastMode || null);
+        const effLevel = ['beginner', 'intermediate', 'advanced'].includes(queryLevel) ? queryLevel : (data.lastLevel || null);
+        if (!userPickedRef.current) {
+          setSelectedMode(effMode);
+          setSelectedLevel(effLevel);
         }
+        if (Array.isArray(data.initialTopics) && data.initialTopicsKey) {
+          setCachedEntry(`academy:${normId}:topics:${data.initialTopicsKey}`, data.initialTopics);
+          if (effLevel && effMode && `${effLevel}:${effMode}` === data.initialTopicsKey) {
+            setTopics(data.initialTopics);
+            setTopicsLoading(false);
+          }
+        }
+        setHomeSynced(true);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [academyId]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [normId, queryMode, queryLevel]);
 
   useEffect(() => {
+    let active = true;
     if (!selectedLevel || !selectedMode) {
       setTopics([]);
-      return;
+      setTopicsLoading(false);
+      return () => { active = false; };
     }
-    setTopicsLoading(true);
-    fetch(`/api/academy/${encodeURIComponent(academyId)}/topics?level=${selectedLevel}&mode=${selectedMode}`, {
-      headers: authHeaders(),
-      credentials: 'include',
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) setTopics(data.topics || []);
+    const lvlAccess = accessLevels[selectedLevel];
+    if (!lvlAccess || !lvlAccess.unlocked) {
+      // Wait for course metadata/access before querying topics; skip fetch for locked levels
+      if (lvlAccess && !lvlAccess.unlocked) {
+        setTopics([]);
+        setTopicsLoading(false);
+      }
+      return () => { active = false; };
+    }
+
+    const topicCacheKey = `academy:${normId}:topics:${selectedLevel}:${selectedMode}`;
+    const cachedTopics = peekCache(topicCacheKey, { ttlMs: 60000, staleMs: 300000 });
+    if (cachedTopics?.data) {
+      setTopics(cachedTopics.data);
+      setTopicsLoading(false);
+      if (cachedTopics.isFresh) {
+        return () => { active = false; };
+      }
+    } else if (homeSynced) {
+      setTopicsLoading(true);
+    }
+
+    revalidateCache(
+      topicCacheKey,
+      async () => {
+        const r = await fetch(
+          `/api/academy/${encodeURIComponent(normId)}/topics?level=${encodeURIComponent(selectedLevel)}&mode=${encodeURIComponent(selectedMode)}`,
+          { headers: authHeaders(), credentials: 'include' }
+        );
+        const data = await r.json();
+        return r.ok && data.success ? (data.topics || []) : null;
+      },
+      { ttlMs: 60000 }
+    )
+      .then(({ data }) => {
+        if (active && Array.isArray(data)) setTopics(data);
       })
       .catch(() => {})
-      .finally(() => setTopicsLoading(false));
-  }, [academyId, selectedLevel, selectedMode]);
+      .finally(() => {
+        if (active) setTopicsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [normId, selectedLevel, selectedMode, accessLevels, homeSynced]);
 
   const persistSelection = (md, lvl) => {
-    fetch(`/api/academy/${encodeURIComponent(academyId)}/selection`, {
+    const cachedHome = peekCache(`academy:${normId}`, { ttlMs: 60000, staleMs: 300000 })?.data;
+    if (cachedHome) {
+      setCachedEntry(`academy:${normId}`, {
+        ...cachedHome,
+        ...(md ? { lastMode: md } : {}),
+        ...(lvl ? { lastLevel: lvl } : {}),
+      });
+    }
+    fetch(`/api/academy/${encodeURIComponent(normId)}/selection`, {
       method: 'POST',
       headers: authHeaders(true),
       credentials: 'include',
@@ -94,16 +262,19 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
   };
 
   const handleSelectMode = (md) => {
+    userPickedRef.current = true;
     setSelectedMode(md);
     persistSelection(md, selectedLevel);
   };
 
   const handleSelectLevel = (lvl) => {
+    userPickedRef.current = true;
     setSelectedLevel(lvl);
     persistSelection(selectedMode, lvl);
   };
 
   const handleResetSelection = () => {
+    userPickedRef.current = true;
     setSelectedMode(null);
     setSelectedLevel(null);
   };
@@ -161,6 +332,10 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
         const vData = await vRes.json();
         if (vRes.ok && vData.success) {
           setAccessLevels(vData.levels || {});
+          invalidateCache(`academy:${normId}`);
+          invalidateCache('courses:list');
+          invalidateCache('overview:');
+          invalidateCache('payments:');
           const okText = vData.message || `Unlocked ${lvl} for 120 days.`;
           setPayMsg({ type: 'ok', text: okText });
           setPaymentModal({
@@ -257,8 +432,28 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
     }
   };
 
-  if (loading) {
-    return <div className="p-8 text-xs text-[#00e5ff] font-mono">LOADING COURSE CURRICULUM...</div>;
+  if (!metadata && loading) {
+    return (
+      <div className="max-w-6xl mx-auto p-6 space-y-6">
+        <button
+          onClick={() => navigate(backTo)}
+          className="text-xs text-[#00e5ff] hover:underline inline-flex items-center gap-1.5"
+        >
+          <ArrowLeft className="w-4 h-4" /> {backLabel}
+        </button>
+        <div className="rounded-xl border border-[#00e5ff]/25 bg-[#0B1221] p-6 space-y-3 animate-pulse">
+          <div className="h-6 w-56 rounded bg-white/10" />
+          <div className="h-4 w-96 max-w-full rounded bg-white/5" />
+          <div className="text-[11px] font-mono text-[#00e5ff]">LOADING COURSE CURRICULUM...</div>
+        </div>
+        <div className="grid md:grid-cols-3 gap-4 animate-pulse">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 rounded-xl border border-white/10 bg-[#0B1221]" />
+          ))}
+        </div>
+        <RatingSection targetType="course" targetId={academyId} title="Course Ratings & Reviews" />
+      </div>
+    );
   }
 
   if (!metadata) {

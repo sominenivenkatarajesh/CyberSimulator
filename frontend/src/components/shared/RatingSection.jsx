@@ -1,43 +1,62 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Star, Send } from 'lucide-react';
+import { peekCache, revalidateCache, invalidateCache } from '../../utils/apiCache';
 
 export default function RatingSection({ targetType, targetId, title = 'Learner Ratings & Reviews' }) {
-  const [ratingAvg, setRatingAvg] = useState(0);
-  const [ratingCount, setRatingCount] = useState(0);
-  const [reviews, setReviews] = useState([]);
-  const [canRate, setCanRate] = useState(false);
-  const [stars, setStars] = useState(5);
-  const [comment, setComment] = useState('');
-  const [hadExisting, setHadExisting] = useState(false);
+  const cacheKey = `ratings:${targetType}:${targetId}`;
+  const initialCached = targetType && targetId ? peekCache(cacheKey, { ttlMs: 60000 })?.data : null;
+
+  const [ratingAvg, setRatingAvg] = useState(() => initialCached?.ratingAvg || 0);
+  const [ratingCount, setRatingCount] = useState(() => initialCached?.ratingCount || 0);
+  const [reviews, setReviews] = useState(() => initialCached?.reviews || []);
+  const [canRate, setCanRate] = useState(() => Boolean(initialCached?.canRate));
+  const [stars, setStars] = useState(() => initialCached?.myRating?.stars || 5);
+  const [comment, setComment] = useState(() => initialCached?.myRating?.comment || '');
+  const [hadExisting, setHadExisting] = useState(() => Boolean(initialCached?.myRating));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState({ type: '', text: '' });
 
-  const loadRatings = useCallback(async () => {
+  const applyRatingsData = useCallback((data) => {
+    if (!data?.success) return;
+    setRatingAvg(data.ratingAvg || 0);
+    setRatingCount(data.ratingCount || 0);
+    setReviews(data.reviews || []);
+    setCanRate(Boolean(data.canRate));
+    if (data.myRating) {
+      setStars(data.myRating.stars || 5);
+      setComment(data.myRating.comment || '');
+      setHadExisting(true);
+    }
+  }, []);
+
+  const loadRatings = useCallback(async (force = false) => {
     if (!targetType || !targetId) return;
+    const cached = !force ? peekCache(cacheKey, { ttlMs: 60000 }) : null;
+    if (cached?.data) {
+      applyRatingsData(cached.data);
+      if (cached.isFresh) return;
+    }
     try {
       const token = sessionStorage.getItem('cyber_token');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await fetch(`/api/ratings/${encodeURIComponent(targetType)}/${encodeURIComponent(targetId)}`, {
-        headers,
-        credentials: 'include',
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setRatingAvg(data.ratingAvg || 0);
-        setRatingCount(data.ratingCount || 0);
-        setReviews(data.reviews || []);
-        setCanRate(Boolean(data.canRate));
-        if (data.myRating) {
-          setStars(data.myRating.stars || 5);
-          setComment(data.myRating.comment || '');
-          setHadExisting(true);
-        }
-      }
+      const { data } = await revalidateCache(
+        cacheKey,
+        async () => {
+          const res = await fetch(`/api/ratings/${encodeURIComponent(targetType)}/${encodeURIComponent(targetId)}`, {
+            headers,
+            credentials: 'include',
+          });
+          const json = await res.json();
+          return res.ok && json.success ? json : null;
+        },
+        { ttlMs: 60000, force }
+      );
+      if (data) applyRatingsData(data);
     } catch (e) {}
-  }, [targetType, targetId]);
+  }, [targetType, targetId, cacheKey, applyRatingsData]);
 
   useEffect(() => {
-    loadRatings();
+    loadRatings(false);
   }, [loadRatings]);
 
   const handleSubmit = async (e) => {
@@ -58,7 +77,9 @@ export default function RatingSection({ targetType, targetId, title = 'Learner R
       if (res.ok && data.success) {
         setHadExisting(true);
         setMsg({ type: 'ok', text: hadExisting ? 'Your rating has been updated.' : 'Thank you for your feedback!' });
-        loadRatings();
+        invalidateCache(cacheKey);
+        invalidateCache('ratings:summary:');
+        loadRatings(true);
       } else {
         setMsg({ type: 'err', text: data.error || 'Could not save rating.' });
       }

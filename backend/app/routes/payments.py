@@ -89,10 +89,12 @@ def get_active_promotions(now_dt=None):
     return active
 
 
-def get_effective_level_price(course_slug, level):
+def get_effective_level_price(course_slug, level, base_price=None, promos=None):
     slug = _norm_slug(course_slug)
-    base_price = get_level_price(slug, level)
-    promos = get_active_promotions()
+    if base_price is None:
+        base_price = get_level_price(slug, level)
+    if promos is None:
+        promos = get_active_promotions()
     best_discount = 0
     best_promo = None
     for p in promos:
@@ -147,16 +149,28 @@ def _evaluate_purchase_record(rec, now_dt):
     }
 
 
-def get_user_course_access_map(username, course_slug, user_role='learner'):
-    slug = _norm_slug(course_slug)
-    now_dt = datetime.datetime.utcnow()
-    db = get_db()
-    records = {}
+def _get_course_prices_by_level(slug, db=None):
+    db = db if db is not None else get_db()
+    prices = {lvl: int(DEFAULT_LEVEL_PRICES.get(lvl, 199)) for lvl in VALID_LEVELS}
+    if db is not None:
+        for doc in db.course_levels.find({'courseSlug': slug}, {'_id': 0, 'level': 1, 'priceInr': 1}):
+            lvl = doc.get('level')
+            if lvl in prices and isinstance(doc.get('priceInr'), (int, float)):
+                prices[lvl] = int(doc['priceInr'])
+    else:
+        for d in get_in_memory_store().get('course_levels', []):
+            if d.get('courseSlug') == slug and d.get('level') in prices:
+                prices[d['level']] = int(d.get('priceInr', prices[d['level']]))
+    return prices
 
+
+def _build_course_access_map(slug, user_role, records, prices_by_level, promos, now_dt):
     if user_role == 'admin':
         out = {}
         for lvl in VALID_LEVELS:
-            eff_price, base_price, disc_pct, _ = get_effective_level_price(slug, lvl)
+            eff_price, base_price, disc_pct, _ = get_effective_level_price(
+                slug, lvl, base_price=prices_by_level.get(lvl), promos=promos
+            )
             out[lvl] = {
                 'level': lvl,
                 'priceInr': eff_price,
@@ -174,18 +188,12 @@ def get_user_course_access_map(username, course_slug, user_role='learner'):
             }
         return out
 
-    if db is not None and username:
-        for p in db.purchases.find({'username': username, 'courseSlug': slug}):
-            records[p.get('level')] = p
-    elif username:
-        for p in get_in_memory_store().get('purchases', []):
-            if p.get('username') == username and p.get('courseSlug') == slug:
-                records[p.get('level')] = p
-
     out = {}
     for lvl in VALID_LEVELS:
         ev = _evaluate_purchase_record(records.get(lvl), now_dt)
-        eff_price, base_price, disc_pct, _ = get_effective_level_price(slug, lvl)
+        eff_price, base_price, disc_pct, _ = get_effective_level_price(
+            slug, lvl, base_price=prices_by_level.get(lvl), promos=promos
+        )
         ev['level'] = lvl
         ev['priceInr'] = eff_price
         ev['basePriceInr'] = base_price
@@ -195,11 +203,94 @@ def get_user_course_access_map(username, course_slug, user_role='learner'):
     return out
 
 
+def get_user_course_access_map(username, course_slug, user_role='learner', promos=None, prices_by_level=None, records=None):
+    slug = _norm_slug(course_slug)
+    now_dt = datetime.datetime.utcnow()
+    db = get_db()
+
+    if promos is None:
+        promos = get_active_promotions(now_dt=now_dt)
+    if prices_by_level is None:
+        prices_by_level = _get_course_prices_by_level(slug, db=db)
+
+    if records is None:
+        records = {}
+        if user_role != 'admin' and username:
+            if db is not None:
+                for p in db.purchases.find({'username': username, 'courseSlug': slug}):
+                    records[p.get('level')] = p
+            else:
+                for p in get_in_memory_store().get('purchases', []):
+                    if p.get('username') == username and p.get('courseSlug') == slug:
+                        records[p.get('level')] = p
+
+    return _build_course_access_map(slug, user_role, records, prices_by_level, promos, now_dt)
+
+
+def get_all_courses_access_maps(username, slugs, user_role='learner'):
+    """Batch-load purchases, level prices, and active promotions in <=3 DB queries across all courses."""
+    now_dt = datetime.datetime.utcnow()
+    db = get_db()
+    promos = get_active_promotions(now_dt=now_dt)
+
+    prices_by_course = {}
+    purchases_by_course = {}
+
+    if db is not None:
+        for doc in db.course_levels.find({}, {'_id': 0, 'courseSlug': 1, 'level': 1, 'priceInr': 1}):
+            cs = doc.get('courseSlug')
+            lvl = doc.get('level')
+            if cs and lvl in VALID_LEVELS and isinstance(doc.get('priceInr'), (int, float)):
+                prices_by_course.setdefault(cs, {})[lvl] = int(doc['priceInr'])
+
+        if username and user_role != 'admin':
+            for p in db.purchases.find({'username': username}):
+                cs = p.get('courseSlug')
+                if cs:
+                    purchases_by_course.setdefault(cs, {})[p.get('level')] = p
+    else:
+        store = get_in_memory_store()
+        for doc in store.get('course_levels', []):
+            cs = doc.get('courseSlug')
+            lvl = doc.get('level')
+            if cs and lvl in VALID_LEVELS and isinstance(doc.get('priceInr'), (int, float)):
+                prices_by_course.setdefault(cs, {})[lvl] = int(doc['priceInr'])
+        if username and user_role != 'admin':
+            for p in store.get('purchases', []):
+                if p.get('username') == username and p.get('courseSlug'):
+                    purchases_by_course.setdefault(p['courseSlug'], {})[p.get('level')] = p
+
+    out = {}
+    for raw_slug in slugs:
+        slug = _norm_slug(raw_slug)
+        base_map = {lvl: prices_by_course.get(slug, {}).get(lvl, int(DEFAULT_LEVEL_PRICES.get(lvl, 199))) for lvl in VALID_LEVELS}
+        out[raw_slug] = _build_course_access_map(
+            slug,
+            user_role,
+            purchases_by_course.get(slug, {}),
+            base_map,
+            promos,
+            now_dt,
+        )
+    return out
+
+
 def has_active_level_access(username, course_slug, level, user_role='learner'):
     if user_role == 'admin':
         return True
-    access_map = get_user_course_access_map(username, course_slug, user_role=user_role)
-    return bool(access_map.get(level, {}).get('unlocked'))
+    if not username or level not in VALID_LEVELS:
+        return False
+    slug = _norm_slug(course_slug)
+    db = get_db()
+    rec = None
+    if db is not None:
+        rec = db.purchases.find_one({'username': username, 'courseSlug': slug, 'level': level})
+    else:
+        for p in get_in_memory_store().get('purchases', []):
+            if p.get('username') == username and p.get('courseSlug') == slug and p.get('level') == level:
+                rec = p
+                break
+    return bool(_evaluate_purchase_record(rec, datetime.datetime.utcnow()).get('unlocked'))
 
 
 def grant_or_renew_level_access(username, course_slug, level, payment_id, amount_paise):

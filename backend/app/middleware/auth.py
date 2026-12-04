@@ -1,9 +1,21 @@
+import re
 from functools import wraps
-from flask import request, jsonify
+from flask import request, jsonify, g, has_request_context
 from app.utils.crypto import decode_token, SERVER_BOOT_ID
 from database.connection import get_db, get_in_memory_store
 
+
+def _cache_req_user(user):
+    if has_request_context():
+        g._auth_user_loaded = True
+        g._auth_user_cached = user
+    return user
+
+
 def get_current_user_from_req():
+    if has_request_context() and getattr(g, '_auth_user_loaded', False):
+        return g._auth_user_cached
+
     auth_header = request.headers.get('Authorization', '')
     token = ''
     if auth_header.startswith('Bearer '):
@@ -12,29 +24,32 @@ def get_current_user_from_req():
         token = request.cookies.get('cyber_token', '')
 
     if not token:
-        return None
+        return _cache_req_user(None)
 
     payload = decode_token(token)
     if not payload:
-        return None
+        return _cache_req_user(None)
 
     # Reject any session token issued before the current server boot
     if payload.get('bootId') != SERVER_BOOT_ID:
-        return None
+        return _cache_req_user(None)
 
     username = payload.get('username')
     if not username:
-        return None
+        return _cache_req_user(None)
 
     db = get_db()
     if db is not None:
         try:
-            user = db.users.find_one({'username': {'$regex': f'^{username}$', '$options': 'i'}}, {'password': 0})
+            # Prefer O(1) exact unique-index lookup; fall back to case-insensitive only on case mismatch
+            user = db.users.find_one({'username': username}, {'password': 0})
+            if not user:
+                user = db.users.find_one({'username': {'$regex': f'^{re.escape(username)}$', '$options': 'i'}}, {'password': 0})
             if user:
                 if payload.get('tokenVersion', 0) != user.get('tokenVersion', 0):
-                    return None
+                    return _cache_req_user(None)
                 user['_id'] = str(user['_id'])
-                return user
+                return _cache_req_user(user)
         except Exception:
             pass
 
@@ -42,12 +57,12 @@ def get_current_user_from_req():
     for u in store.get('users', []):
         if u.get('username', '').lower() == username.lower():
             if payload.get('tokenVersion', 0) != u.get('tokenVersion', 0):
-                return None
+                return _cache_req_user(None)
             clean = dict(u)
             clean.pop('password', None)
-            return clean
+            return _cache_req_user(clean)
 
-    return None
+    return _cache_req_user(None)
 
 def require_auth(f):
     @wraps(f)

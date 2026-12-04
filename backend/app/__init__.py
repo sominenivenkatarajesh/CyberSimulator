@@ -12,6 +12,7 @@ from database.seed.academy_data import seed_academy_data
 from database.seed.academy_topics_data import seed_academy_topics
 from database.seed.cyber_courses_catalog import seed_40_courses_and_topics
 from database.seed.course_levels import seed_course_levels
+from database.seed.detection_questions import seed_detection_questions
 from app.routes.auth import auth_bp
 from app.routes.profile import profile_bp
 from app.routes.courses import courses_bp
@@ -27,6 +28,7 @@ from app.routes.admin import admin_bp
 from app.routes.contact import contact_bp
 from app.routes.ratings import ratings_bp
 from app.routes.payments import payments_bp
+from app.routes.detection_lab import detection_lab_bp
 
 def create_app():
     dist_folder = Path(__file__).resolve().parent.parent.parent / 'frontend' / 'dist'
@@ -59,6 +61,7 @@ def create_app():
         seed_academy_topics()
     seed_40_courses_and_topics()
     seed_course_levels()
+    seed_detection_questions()
 
     # 3. Rate Limiter
     limiter.init_app(app)
@@ -82,6 +85,7 @@ def create_app():
     app.register_blueprint(ratings_bp, url_prefix='/api/ratings')
     app.register_blueprint(payments_bp, url_prefix='/api/payments')
     app.register_blueprint(payments_bp, url_prefix='/api/payment', name='payment_singular')
+    app.register_blueprint(detection_lab_bp, url_prefix='/api/detection-lab')
 
     # 5. Serve Vite Assets & Legacy Redirects
     from flask import redirect

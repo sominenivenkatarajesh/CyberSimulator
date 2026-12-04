@@ -31,6 +31,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import SandboxBadge from '../../shared/SandboxBadge';
 import { sound } from '../../utils/sound';
+import { revalidateCache } from '../../utils/apiCache';
 
 export default function AppShell() {
   const { user, logout } = useAuth();
@@ -78,41 +79,43 @@ export default function AppShell() {
           });
         }
       } else {
-        const [promoRes, payRes] = await Promise.all([
-          fetch('/api/payments/promotions', { headers, credentials: 'include' }),
-          fetch('/api/payments/history', { headers, credentials: 'include' }),
+        const [{ data: prd }, { data: pd }] = await Promise.all([
+          revalidateCache('payments:promotions', async () => {
+            const r = await fetch('/api/payments/promotions', { headers, credentials: 'include' });
+            const j = await r.json();
+            return r.ok && j.success ? j : null;
+          }, { ttlMs: 60000 }),
+          revalidateCache('payments:history', async () => {
+            const r = await fetch('/api/payments/history', { headers, credentials: 'include' });
+            const j = await r.json();
+            return r.ok && j.success ? j : null;
+          }, { ttlMs: 60000 }),
         ]);
         const items = [];
-        if (payRes.ok) {
-          const pd = await payRes.json();
-          if (pd.success && Array.isArray(pd.purchases)) {
-            pd.purchases.forEach((pur) => {
-              if (pur.expiryDate) {
-                const days = Math.ceil((new Date(pur.expiryDate).getTime() - Date.now()) / 86400000);
-                if (days > 0 && days <= 7) {
-                  items.push({
-                    title: `${pur.courseTitle || pur.courseSlug} (${pur.level}) expires in ${days}d`,
-                    sub: 'Renew to keep 120-day lab access uninterrupted.',
-                    url: `/courses/${pur.courseSlug}`,
-                    tone: 'amber',
-                  });
-                }
+        if (pd?.success && Array.isArray(pd.purchases)) {
+          pd.purchases.forEach((pur) => {
+            if (pur.expiryDate) {
+              const days = Math.ceil((new Date(pur.expiryDate).getTime() - Date.now()) / 86400000);
+              if (days > 0 && days <= 7) {
+                items.push({
+                  title: `${pur.courseTitle || pur.courseSlug} (${pur.level}) expires in ${days}d`,
+                  sub: 'Renew to keep 120-day lab access uninterrupted.',
+                  url: `/courses/${pur.courseSlug}`,
+                  tone: 'amber',
+                });
               }
-            });
-          }
+            }
+          });
         }
-        if (promoRes.ok) {
-          const prd = await promoRes.json();
-          if (prd.success && Array.isArray(prd.promotions)) {
-            prd.promotions.slice(0, 2).forEach((pr) => {
-              items.push({
-                title: pr.title,
-                sub: `${pr.discountPercent || 0}% OFF · ${pr.courseTitle || 'Cyber Courses'}`,
-                url: pr.courseSlug && pr.courseSlug !== 'all' ? `/courses/${pr.courseSlug}` : '/courses',
-                tone: 'cyan',
-              });
+        if (prd?.success && Array.isArray(prd.promotions)) {
+          prd.promotions.slice(0, 2).forEach((pr) => {
+            items.push({
+              title: pr.title,
+              sub: `${pr.discountPercent || 0}% OFF · ${pr.courseTitle || 'Cyber Courses'}`,
+              url: pr.courseSlug && pr.courseSlug !== 'all' ? `/courses/${pr.courseSlug}` : '/courses',
+              tone: 'cyan',
             });
-          }
+          });
         }
         setLearnerAlerts(items);
       }

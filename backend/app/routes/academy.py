@@ -517,7 +517,31 @@ def _get_academy_meta(academy_id):
     return ALL_40_METADATA.get(aid) or ACADEMY_METADATA.get(aid)
 
 
-def _get_academy_topics_list(academy_id, level=None, mode=None):
+TOPIC_LIST_PROJECTION = {
+    '_id': 0,
+    'id': 1,
+    'academyId': 1,
+    'level': 1,
+    'mode': 1,
+    'order': 1,
+    'title': 1,
+    'summary': 1,
+}
+
+
+def _slim_topic_dict(topic):
+    return {
+        'id': topic.get('id'),
+        'academyId': topic.get('academyId'),
+        'level': topic.get('level'),
+        'mode': topic.get('mode'),
+        'order': topic.get('order', 0),
+        'title': topic.get('title', ''),
+        'summary': topic.get('summary', ''),
+    }
+
+
+def _get_academy_topics_list(academy_id, level=None, mode=None, slim=False):
     academy_id = _normalize_academy_id(academy_id)
     db = get_db()
     if db is not None:
@@ -526,19 +550,46 @@ def _get_academy_topics_list(academy_id, level=None, mode=None):
             query['level'] = level
         if mode:
             query['mode'] = mode
-        topics = list(db.academy_topics.find(query).sort('order', 1))
+        proj = TOPIC_LIST_PROJECTION if slim else None
+        topics = list(db.academy_topics.find(query, proj).sort('order', 1))
         if topics:
             return topics
     store = get_in_memory_store()
     source = store.get('academy_topics') or ALL_40_TOPICS
     topics = [
-        t for t in source
+        (_slim_topic_dict(t) if slim else t)
+        for t in source
         if t.get('academyId') == academy_id
         and (not level or t.get('level') == level)
         and (not mode or t.get('mode') == mode)
     ]
     topics.sort(key=lambda x: x.get('order', 0))
     return topics
+
+
+def _load_all_academy_topic_stubs():
+    """Fetch minimal topic fields across all 40 courses in a single DB query."""
+    db = get_db()
+    by_course = {}
+    if db is not None:
+        proj = {'_id': 0, 'id': 1, 'academyId': 1, 'level': 1, 'mode': 1}
+        for t in db.academy_topics.find({}, proj):
+            aid = t.get('academyId')
+            if aid:
+                by_course.setdefault(aid, []).append(t)
+        if by_course:
+            return by_course
+    source = get_in_memory_store().get('academy_topics') or ALL_40_TOPICS
+    for t in source:
+        aid = t.get('academyId')
+        if aid:
+            by_course.setdefault(aid, []).append({
+                'id': t.get('id'),
+                'academyId': aid,
+                'level': t.get('level'),
+                'mode': t.get('mode'),
+            })
+    return by_course
 
 
 def _get_academy_progress_doc(username, academy_id):
@@ -587,8 +638,9 @@ def _save_academy_progress_doc(username, academy_id, updates, study_sec=0):
     store.setdefault('progress', []).append(new_doc)
 
 
-def _compute_academy_aggregates(academy_id, prog_doc):
-    topics = _get_academy_topics_list(academy_id)
+def _compute_academy_aggregates(academy_id, prog_doc, topics=None):
+    if topics is None:
+        topics = _get_academy_topics_list(academy_id, slim=True)
     chapters_map = prog_doc.get('chapters') if isinstance(prog_doc.get('chapters'), dict) else {}
     completed_topics = set(prog_doc.get('completedTopics') or [])
 
@@ -642,6 +694,24 @@ def _sanitize_topic(topic):
     return t
 
 
+def _format_topic_list(topics, prog_doc, sanitize=True):
+    chapters_map = prog_doc.get('chapters') if isinstance(prog_doc.get('chapters'), dict) else {}
+    completed_topics = set(prog_doc.get('completedTopics') or [])
+    out = []
+    for t in topics:
+        st = _sanitize_topic(t) if sanitize else _slim_topic_dict(t)
+        tid = st['id']
+        steps = dict(chapters_map.get(tid, {k: False for k in ACADEMY_STEP_KEYS}))
+        if tid in completed_topics:
+            steps = {k: True for k in ACADEMY_STEP_KEYS}
+        done_steps = sum(1 for k in ACADEMY_STEP_KEYS if steps.get(k))
+        st['steps'] = steps
+        st['completedSteps'] = done_steps
+        st['isCompleted'] = done_steps >= 4
+        out.append(st)
+    return out
+
+
 @academy_bp.route('/<academy_id>', methods=['GET'])
 @require_auth
 def get_academy_home(academy_id):
@@ -651,14 +721,30 @@ def get_academy_home(academy_id):
         return jsonify({'success': False, 'error': 'Academy not found.'}), 404
     user = get_current_user_from_req()
     prog = _get_academy_progress_doc(user.get('username'), aid)
-    overall_pct, combos, all_six = _compute_academy_aggregates(aid, prog)
+    topics = _get_academy_topics_list(aid, slim=True)
+    overall_pct, combos, all_six = _compute_academy_aggregates(aid, prog, topics=topics)
     attack_pct = round(sum(combos[f'{l}:attack']['percent'] for l in ('beginner', 'intermediate', 'advanced')) / 3)
     defense_pct = round(sum(combos[f'{l}:defense']['percent'] for l in ('beginner', 'intermediate', 'advanced')) / 3)
     level_pcts = {
         l: round((combos[f'{l}:attack']['percent'] + combos[f'{l}:defense']['percent']) / 2)
         for l in ('beginner', 'intermediate', 'advanced')
     }
-    return jsonify({
+    access_levels = get_user_course_access_map(user.get('username'), aid, user_role=user.get('role', 'learner'))
+
+    q_mode = (request.args.get('mode') or '').strip().lower()
+    q_level = (request.args.get('level') or '').strip().lower()
+    eff_mode = q_mode if q_mode in ('attack', 'defense') else prog.get('lastMode')
+    eff_level = q_level if q_level in ('beginner', 'intermediate', 'advanced') else prog.get('lastLevel')
+
+    initial_topics = None
+    initial_topics_key = None
+    if eff_mode in ('attack', 'defense') and eff_level in ('beginner', 'intermediate', 'advanced'):
+        if access_levels.get(eff_level, {}).get('unlocked'):
+            matching = [t for t in topics if t.get('level') == eff_level and t.get('mode') == eff_mode]
+            initial_topics = _format_topic_list(matching, prog, sanitize=False)
+            initial_topics_key = f'{eff_level}:{eff_mode}'
+
+    payload = {
         'success': True,
         'metadata': meta,
         'overallPercent': overall_pct,
@@ -669,8 +755,12 @@ def get_academy_home(academy_id):
         'allSixCompleted': all_six,
         'lastLevel': prog.get('lastLevel'),
         'lastMode': prog.get('lastMode'),
-        'accessLevels': get_user_course_access_map(user.get('username'), aid, user_role=user.get('role', 'learner')),
-    })
+        'accessLevels': access_levels,
+    }
+    if initial_topics is not None:
+        payload['initialTopics'] = initial_topics
+        payload['initialTopicsKey'] = initial_topics_key
+    return jsonify(payload)
 
 
 @academy_bp.route('/<academy_id>/selection', methods=['POST'])
@@ -708,24 +798,9 @@ def list_academy_topics(academy_id):
             'error': 'LEVEL_LOCKED',
             'message': f'Purchase or renew the {level} level to access these topics.',
         }), 403
-    prog = _get_academy_progress_doc(user.get('username'), academy_id)
-    chapters_map = prog.get('chapters') if isinstance(prog.get('chapters'), dict) else {}
-    completed_topics = set(prog.get('completedTopics') or [])
-
-    topics = _get_academy_topics_list(academy_id, level=level, mode=mode)
-    out = []
-    for t in topics:
-        st = _sanitize_topic(t)
-        tid = st['id']
-        steps = dict(chapters_map.get(tid, {k: False for k in ACADEMY_STEP_KEYS}))
-        if tid in completed_topics:
-            steps = {k: True for k in ACADEMY_STEP_KEYS}
-        done_steps = sum(1 for k in ACADEMY_STEP_KEYS if steps.get(k))
-        st['steps'] = steps
-        st['completedSteps'] = done_steps
-        st['isCompleted'] = done_steps >= 4
-        out.append(st)
-
+    prog = _get_academy_progress_doc(user.get('username'), aid)
+    topics = _get_academy_topics_list(aid, level=level, mode=mode, slim=True)
+    out = _format_topic_list(topics, prog, sanitize=False)
     return jsonify({'success': True, 'topics': out})
 
 

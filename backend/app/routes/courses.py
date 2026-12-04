@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 from flask import Blueprint, jsonify
 from app.middleware.auth import get_current_user_from_req
-from app.routes.academy import _get_academy_progress_doc, _compute_academy_aggregates
-from app.routes.payments import get_user_course_access_map
+from app.routes.academy import _compute_academy_aggregates, _load_all_academy_topic_stubs
+from app.routes.payments import get_all_courses_access_maps
 from database.connection import get_db, get_in_memory_store
 from database.seed.cyber_courses_catalog import COURSES_40_DATA
 
@@ -80,28 +80,35 @@ def _load_user_progress_map(username):
 def get_courses():
     courses = load_courses_data()
     user = get_current_user_from_req()
+    username = user.get('username') if user else None
+    user_role = user.get('role', 'learner') if user else 'learner'
     user_score = user.get('score', 0) if user else 0
-    progress_map = _load_user_progress_map(user.get('username') if user else None)
+
+    progress_map = _load_user_progress_map(username)
+    topics_by_course = _load_all_academy_topic_stubs()
+    slugs = [c.get('slug') or c.get('id') for c in courses]
+    access_by_slug = get_all_courses_access_maps(username, slugs, user_role=user_role)
 
     sanitized = []
     for c in courses:
         c_copy = dict(c)
         slug = c.get('slug') or c.get('id')
+        norm_slug = 'ransomware' if slug == 'ransomware-defense' else slug
         c_copy['chapters'] = []
-        ac_prog = _get_academy_progress_doc(user.get('username'), slug) if user else {}
-        overall_pct, combos, _ = _compute_academy_aggregates(slug, ac_prog)
+        ac_prog = progress_map.get(f'academy:{norm_slug}') or progress_map.get(f'academy:{slug}') or {} if user else {}
+        overall_pct, combos, _ = _compute_academy_aggregates(
+            norm_slug,
+            ac_prog,
+            topics=topics_by_course.get(norm_slug, []),
+        )
         c_copy['chaptersCount'] = c.get('topicsCount', 42)
         c_copy['topicsLabel'] = c.get('topicsLabel', '2 Modes × 3 Levels')
         c_copy['userProgress'] = overall_pct
         c_copy['comboProgress'] = combos
-        access_map = get_user_course_access_map(
-            user.get('username') if user else None,
-            slug,
-            user_role=user.get('role', 'learner') if user else 'learner'
-        )
+        access_map = access_by_slug.get(slug, {})
         c_copy['accessLevels'] = access_map
         c_copy['unlockedCount'] = sum(1 for v in access_map.values() if v.get('unlocked'))
-        c_copy['minPriceInr'] = min(v.get('priceInr', 199) for v in access_map.values())
+        c_copy['minPriceInr'] = min((v.get('priceInr', 199) for v in access_map.values()), default=199)
         c_copy['userRank'] = 'Junior Defender' if user_score > 500 else 'Recruit'
         sanitized.append(c_copy)
 
