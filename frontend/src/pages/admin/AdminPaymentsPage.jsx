@@ -31,10 +31,17 @@ function formatDate(iso) {
 
 function StatusPill({ status }) {
   const s = (status || '').toLowerCase();
-  if (s === 'paid') {
+  if (s === 'paid' || s === 'success') {
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#00ff9c]/10 text-[#00ff9c] border border-[#00ff9c]/25">
-        <CheckCircle2 className="w-3 h-3" /> Paid
+        <CheckCircle2 className="w-3 h-3" /> Success
+      </span>
+    );
+  }
+  if (s === 'processing') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-400/10 text-amber-300 border border-amber-400/25">
+        <Clock className="w-3 h-3" /> Processing (On Hold)
       </span>
     );
   }
@@ -53,8 +60,8 @@ function StatusPill({ status }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-400/10 text-amber-300 border border-amber-400/25">
-      <Clock className="w-3 h-3" /> {status || 'Created'}
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-cyan-500/10 text-cyan-300 border border-cyan-400/25">
+      <Clock className="w-3 h-3" /> Awaiting (&lt;5m)
     </span>
   );
 }
@@ -65,6 +72,7 @@ export default function AdminPaymentsPage() {
   const [summary, setSummary] = useState({
     totalTransactions: 0,
     paidCount: 0,
+    processingCount: 0,
     failedCount: 0,
     createdCount: 0,
     refundedCount: 0,
@@ -72,7 +80,8 @@ export default function AdminPaymentsPage() {
     refundedAmountInr: 0,
   });
   const [revIntel, setRevIntel] = useState(null);
-  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || '');
+  const rawInitSt = (searchParams.get('status') || '').toLowerCase();
+  const [statusFilter, setStatusFilter] = useState(rawInitSt === 'success' ? 'paid' : rawInitSt);
   const [courseFilter, setCourseFilter] = useState('');
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -86,7 +95,8 @@ export default function AdminPaymentsPage() {
   useEffect(() => {
     const st = searchParams.get('status');
     if (st !== null) {
-      setStatusFilter(st);
+      const low = st.toLowerCase();
+      setStatusFilter(low === 'success' ? 'paid' : low);
       setPage(1);
     }
   }, [searchParams]);
@@ -172,9 +182,15 @@ export default function AdminPaymentsPage() {
     <div className="space-y-5">
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         <KpiCard label="Total Revenue" value={`₹${summary.totalRevenueInr || 0}`} icon={IndianRupee} tone="emerald" sub="Verified Razorpay INR" />
-        <KpiCard label="Successful (Paid)" value={summary.paidCount || 0} icon={CheckCircle2} tone="cyan" sub="Captured payments" />
-        <KpiCard label="Pending / Created" value={summary.createdCount || 0} icon={Clock} tone="amber" sub="Awaiting capture" />
-        <KpiCard label="Failed" value={summary.failedCount || 0} icon={XCircle} tone="rose" sub="Declined / canceled" />
+        <KpiCard label="Success" value={summary.paidCount || 0} icon={CheckCircle2} tone="cyan" sub="Captured payments" />
+        <KpiCard
+          label="Processing (On Hold)"
+          value={summary.processingCount || 0}
+          icon={Clock}
+          tone="amber"
+          sub={summary.createdCount > 0 ? `${summary.createdCount} awaiting (<5m TTL)` : 'Amount on hold'}
+        />
+        <KpiCard label="Failed" value={summary.failedCount || 0} icon={XCircle} tone="rose" sub="Declined or >5m timeout" />
         <KpiCard
           label="Refunded"
           value={summary.refundedCount || 0}
@@ -219,16 +235,22 @@ export default function AdminPaymentsPage() {
       <div className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0E1629] to-[#080E1B] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
         <div className="p-4 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {['', 'paid', 'created', 'failed', 'refunded'].map((st) => (
+            {[
+              { key: '', label: 'All' },
+              { key: 'paid', label: 'Success' },
+              { key: 'processing', label: 'Processing (Hold)' },
+              { key: 'failed', label: 'Failed' },
+              { key: 'refunded', label: 'Refunded' },
+            ].map((tab) => (
               <button
-                key={st || 'all'}
-                onClick={() => { setStatusFilter(st); setPage(1); }}
-                className={`px-3 py-1.5 rounded-lg text-xs border transition ${statusFilter === st
+                key={tab.key || 'all'}
+                onClick={() => { setStatusFilter(tab.key); setPage(1); }}
+                className={`px-3 py-1.5 rounded-lg text-xs border transition ${statusFilter === tab.key
                   ? 'bg-[#00e5ff]/10 border-[#00e5ff]/35 text-[#00e5ff] font-medium'
                   : 'bg-white/[0.02] border-white/[0.07] text-[#94A3B8] hover:text-white hover:bg-white/[0.05]'
                   }`}
               >
-                {st ? st.charAt(0).toUpperCase() + st.slice(1) : 'All'}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -337,7 +359,19 @@ export default function AdminPaymentsPage() {
                         {pay.razorpayPaymentId && <div className="text-[#64748B]">{pay.razorpayPaymentId}</div>}
                         {pay.refundId && <div className="text-purple-300">Refund: {pay.refundId}</div>}
                       </td>
-                      <td className="py-3 px-4"><StatusPill status={pay.status} /></td>
+                      <td className="py-3 px-4">
+                        <StatusPill status={pay.status} />
+                        {(pay.failureReason || pay.statusReason) && (
+                          <div
+                            className={`text-[10px] mt-1 max-w-[200px] truncate ${
+                              (pay.status || '').toLowerCase() === 'failed' ? 'text-rose-400/90' : 'text-amber-300/85'
+                            }`}
+                            title={pay.failureReason || pay.statusReason}
+                          >
+                            {pay.failureReason || pay.statusReason}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

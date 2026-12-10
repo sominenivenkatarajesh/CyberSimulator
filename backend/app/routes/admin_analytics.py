@@ -3,6 +3,7 @@ import re
 import threading
 import time
 from app.config import RAZORPAY_WEBHOOK_SECRET
+from app.services.payment_lifecycle import expire_stale_payments, normalize_payment_status_filter
 from database.connection import get_db, get_in_memory_store
 from database.seed.cyber_courses_catalog import COURSES_40_DATA, ALL_40_METADATA, ALL_40_TOPICS
 
@@ -488,6 +489,7 @@ def _compute_user_intelligence(db, start_dt, end_dt, now, user_filter=''):
 # 2. REVENUE INTELLIGENCE (MongoDB Aggregation + Fallback)
 # ============================================================
 def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', user_filter='', status_filter=''):
+    expire_stale_payments(db, now=now)
     date_labels = _date_buckets(start_dt, end_dt)
     start_d = date_labels[0]
     end_d = date_labels[-1]
@@ -504,7 +506,7 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
 
     cf = _norm_course_slug(course_filter)
     uf = (user_filter or '').strip()
-    sf = (status_filter or '').strip().lower()
+    sf = normalize_payment_status_filter(status_filter)
 
     base_match = {}
     if cf and cf != 'all':
@@ -515,14 +517,14 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
         base_match['status'] = sf
 
     daily_map = {
-        d: {'date': d, 'count': 0, 'paidCount': 0, 'failedCount': 0, 'pendingCount': 0, 'refundedCount': 0, 'revenueInr': 0}
+        d: {'date': d, 'count': 0, 'paidCount': 0, 'processingCount': 0, 'failedCount': 0, 'pendingCount': 0, 'refundedCount': 0, 'revenueInr': 0}
         for d in date_labels
     }
     rev_by_month = {mk: {'month': mk, 'revenueInr': 0, 'paidCount': 0, 'totalCount': 0} for mk in month_keys}
     rev_by_course = []
     rev_by_level = {}
 
-    paid_count = failed_count = pending_count = refunded_count = 0
+    paid_count = processing_count = created_count = failed_count = refunded_count = 0
     total_revenue_inr = refunded_amount_inr = 0
 
     if db is not None:
@@ -567,8 +569,8 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
                                 '_id': '$d10',
                                 'count': {'$sum': 1},
                                 'paidCount': {'$sum': {'$cond': [{'$eq': ['$statusNorm', 'paid']}, 1, 0]}},
+                                'processingCount': {'$sum': {'$cond': [{'$eq': ['$statusNorm', 'processing']}, 1, 0]}},
                                 'failedCount': {'$sum': {'$cond': [{'$eq': ['$statusNorm', 'failed']}, 1, 0]}},
-                                'pendingCount': {'$sum': {'$cond': [{'$eq': ['$statusNorm', 'created']}, 1, 0]}},
                                 'refundedCount': {'$sum': {'$cond': [{'$eq': ['$statusNorm', 'refunded']}, 1, 0]}},
                                 'paidPaise': {'$sum': {'$cond': [{'$eq': ['$statusNorm', 'paid']}, '$amountPaise', 0]}},
                             }
@@ -608,23 +610,27 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
             if st == 'paid':
                 paid_count = cnt
                 total_revenue_inr = amt_inr
+            elif st == 'processing':
+                processing_count = cnt
             elif st == 'failed':
                 failed_count = cnt
             elif st == 'refunded':
                 refunded_count = cnt
                 refunded_amount_inr = int(row.get('refundPaise') or row.get('amountPaise') or 0) // 100
             else:
-                pending_count += cnt
+                created_count += cnt
 
         for row in facet.get('daily', []):
             d = row['_id']
             if d in daily_map:
+                proc_d = int(row.get('processingCount') or 0)
                 daily_map[d] = {
                     'date': d,
                     'count': int(row['count']),
                     'paidCount': int(row['paidCount']),
+                    'processingCount': proc_d,
                     'failedCount': int(row['failedCount']),
-                    'pendingCount': int(row['pendingCount']),
+                    'pendingCount': proc_d,
                     'refundedCount': int(row['refundedCount']),
                     'revenueInr': int(row['paidPaise']) // 100,
                 }
@@ -684,13 +690,15 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
                 lb = rev_by_level.setdefault(lvl, {'level': lvl, 'paidCount': 0, 'revenueInr': 0})
                 lb['paidCount'] += 1
                 lb['revenueInr'] += inr
+            elif st == 'processing':
+                processing_count += 1
             elif st == 'failed':
                 failed_count += 1
             elif st == 'refunded':
                 refunded_count += 1
                 refunded_amount_inr += int(p.get('refundAmountPaise') or paise) // 100
             else:
-                pending_count += 1
+                created_count += 1
 
             if d10 in daily_map:
                 dm = daily_map[d10]
@@ -698,12 +706,13 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
                 if st == 'paid':
                     dm['paidCount'] += 1
                     dm['revenueInr'] += inr
+                elif st == 'processing':
+                    dm['processingCount'] += 1
+                    dm['pendingCount'] += 1
                 elif st == 'failed':
                     dm['failedCount'] += 1
                 elif st == 'refunded':
                     dm['refundedCount'] += 1
-                else:
-                    dm['pendingCount'] += 1
 
             if m7 in rev_by_month:
                 rm = rev_by_month[m7]
@@ -717,7 +726,7 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
             key=lambda x: (-x['revenueInr'], -x['paidCount'])
         )[:10]
 
-    total_attempts = paid_count + failed_count + pending_count + refunded_count
+    total_attempts = paid_count + processing_count + created_count + failed_count + refunded_count
     pay_success_rate = round((paid_count / total_attempts) * 100, 1) if total_attempts > 0 else 0.0
     settled = paid_count + refunded_count
     refund_rate = round((refunded_count / settled) * 100, 1) if settled > 0 else 0.0
@@ -734,7 +743,9 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
         'metrics': {
             'totalRevenueInr': total_revenue_inr,
             'successfulPayments': paid_count,
-            'pendingPayments': pending_count,
+            'processingPayments': processing_count,
+            'createdPayments': created_count,
+            'pendingPayments': processing_count,
             'failedPayments': failed_count,
             'refundedPayments': refunded_count,
             'refundedAmountInr': refunded_amount_inr,
@@ -760,8 +771,9 @@ def _compute_revenue_intelligence(db, start_dt, end_dt, now, course_filter='', u
             ],
             'paymentSuccessRates': {
                 'paid': paid_count,
+                'processing': processing_count,
                 'failed': failed_count,
-                'pending': pending_count,
+                'pending': processing_count,
                 'refunded': refunded_count,
                 'successRate': pay_success_rate,
             },
@@ -1181,6 +1193,7 @@ def _norm_sim(doc):
 # 4. OVERVIEW PAYLOAD (All Modules Combined + Cached on DB)
 # ============================================================
 def build_overview_payload(db, sim_meta, range_key='30d', start_str='', end_str='', course_filter='', user_filter=''):
+    expire_stale_payments(db)
     cache_key = ('overview', range_key, start_str, end_str, course_filter, user_filter)
     if db is not None:
         cached = _cache_get(cache_key)
@@ -2028,6 +2041,8 @@ def build_activity_feed_payload(
 
     per_source_cap = min(300, max(50, page * limit + 30)) if db is not None else 500
     feed = []
+    if 'payment' in types_to_fetch:
+        expire_stale_payments(db)
 
     def _u_query():
         if not uf:
@@ -2053,6 +2068,7 @@ def build_activity_feed_payload(
                 ts = str(pay.get('verifiedAt') or pay.get('createdAt') or '')
                 if ts:
                     st = (pay.get('status') or 'created').lower()
+                    st_word = {'paid': 'SUCCESS', 'processing': 'PROCESSING (HOLD)', 'failed': 'FAILED', 'refunded': 'REFUNDED'}.get(st, 'AWAITING (<5M)')
                     amt = pay.get('priceInr') or (int(pay.get('amountPaise', 0)) // 100)
                     c_title = ALL_40_METADATA.get(pay.get('courseSlug'), {}).get('title', pay.get('courseSlug'))
                     feed.append({
@@ -2060,7 +2076,7 @@ def build_activity_feed_payload(
                         'status': st,
                         'severity': 'warning' if st == 'failed' else 'info',
                         'username': pay.get('username', ''),
-                        'title': f"Payment {st.upper()}: ₹{amt} from @{pay.get('username')}",
+                        'title': f"Payment {st_word}: ₹{amt} from @{pay.get('username')}",
                         'subtitle': f"{c_title} ({pay.get('level')}) · {pay.get('orderId')}",
                         'timestamp': ts,
                     })
@@ -2144,9 +2160,10 @@ def build_activity_feed_payload(
                 ts = str(pay.get('verifiedAt') or pay.get('createdAt') or '')
                 if ts:
                     st = (pay.get('status') or 'created').lower()
+                    st_word = {'paid': 'SUCCESS', 'processing': 'PROCESSING (HOLD)', 'failed': 'FAILED', 'refunded': 'REFUNDED'}.get(st, 'AWAITING (<5M)')
                     amt = pay.get('priceInr') or (int(pay.get('amountPaise', 0)) // 100)
                     c_title = ALL_40_METADATA.get(pay.get('courseSlug'), {}).get('title', pay.get('courseSlug'))
-                    feed.append({'type': 'payment', 'status': st, 'severity': 'warning' if st == 'failed' else 'info', 'username': pay.get('username', ''), 'title': f"Payment {st.upper()}: ₹{amt} from @{pay.get('username')}", 'subtitle': f"{c_title} ({pay.get('level')}) · {pay.get('orderId')}", 'timestamp': ts})
+                    feed.append({'type': 'payment', 'status': st, 'severity': 'warning' if st == 'failed' else 'info', 'username': pay.get('username', ''), 'title': f"Payment {st_word}: ₹{amt} from @{pay.get('username')}", 'subtitle': f"{c_title} ({pay.get('level')}) · {pay.get('orderId')}", 'timestamp': ts})
         if 'enrollment' in types_to_fetch:
             for pur in store.get('purchases', []):
                 ts = str(pur.get('purchaseDate') or pur.get('updatedAt') or '')

@@ -9,6 +9,7 @@ from database.connection import get_db, get_in_memory_store
 from database.models.user import sanitize_user
 from app.middleware.auth import require_admin, get_current_user_from_req
 from app.services.mailer import send_email
+from app.services.payment_lifecycle import expire_stale_payments, normalize_payment_status_filter
 from app.services.security_audit import log_security_event
 from database.seed.courses import DATA_PATH as COURSES_DATA_PATH
 from database.seed.cyber_courses_catalog import ALL_40_METADATA, ALL_40_TOPICS
@@ -405,6 +406,7 @@ def admin_export_users_csv():
 @require_admin
 def admin_user_detail(username):
     db = get_db()
+    expire_stale_payments(db)
     if db is not None:
         user = db.users.find_one({'username': {'$regex': f'^{re.escape(username)}$', '$options': 'i'}})
         if not user:
@@ -1012,7 +1014,8 @@ def admin_update_pricing():
 
 
 def _load_filtered_payments(db):
-    status_filter = (request.args.get('status') or '').strip().lower()
+    expire_stale_payments(db)
+    status_filter = normalize_payment_status_filter(request.args.get('status'))
     course_filter = (request.args.get('course') or '').strip()
     if course_filter == 'ransomware-defense':
         course_filter = 'ransomware'
@@ -1035,8 +1038,10 @@ def _load_filtered_payments(db):
         summary = {
             'totalTransactions': sum(int(r['count']) for r in summary_rows),
             'paidCount': int(summary_map.get('paid', {}).get('count', 0)),
-            'failedCount': int(summary_map.get('failed', {}).get('count', 0)),
+            'processingCount': int(summary_map.get('processing', {}).get('count', 0)),
+            'pendingCount': int(summary_map.get('processing', {}).get('count', 0)),
             'createdCount': int(summary_map.get('created', {}).get('count', 0)),
+            'failedCount': int(summary_map.get('failed', {}).get('count', 0)),
             'refundedCount': int(summary_map.get('refunded', {}).get('count', 0)),
             'totalRevenueInr': int(summary_map.get('paid', {}).get('amountPaise', 0)) // 100,
             'refundedAmountInr': int(summary_map.get('refunded', {}).get('refundPaise', 0)) // 100,
@@ -1070,8 +1075,10 @@ def _load_filtered_payments(db):
         summary = {
             'totalTransactions': len(all_docs),
             'paidCount': sum(1 for d in all_docs if (d.get('status') or '').lower() == 'paid'),
-            'failedCount': sum(1 for d in all_docs if (d.get('status') or '').lower() == 'failed'),
+            'processingCount': sum(1 for d in all_docs if (d.get('status') or '').lower() == 'processing'),
+            'pendingCount': sum(1 for d in all_docs if (d.get('status') or '').lower() == 'processing'),
             'createdCount': sum(1 for d in all_docs if (d.get('status') or 'created').lower() == 'created'),
+            'failedCount': sum(1 for d in all_docs if (d.get('status') or '').lower() == 'failed'),
             'refundedCount': sum(1 for d in all_docs if (d.get('status') or '').lower() == 'refunded'),
             'totalRevenueInr': sum(int(d.get('amountPaise', 0)) // 100 for d in all_docs if (d.get('status') or '').lower() == 'paid'),
             'refundedAmountInr': sum(int(d.get('refundAmountPaise') or d.get('amountPaise', 0)) // 100 for d in all_docs if (d.get('status') or '').lower() == 'refunded'),
@@ -1144,9 +1151,17 @@ def admin_export_payments_csv():
     filtered, _ = _load_filtered_payments(db)
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(['Date', 'Username', 'Customer Name', 'Customer Email', 'Course', 'Level', 'Access Days', 'Amount (INR)', 'Order ID', 'Payment ID', 'Status'])
+    writer.writerow(['Date', 'Username', 'Customer Name', 'Customer Email', 'Course', 'Level', 'Access Days', 'Amount (INR)', 'Order ID', 'Payment ID', 'Status', 'Status Details'])
+    status_label_map = {
+        'paid': 'Success',
+        'processing': 'Processing (Amount on Hold)',
+        'failed': 'Failed',
+        'refunded': 'Refunded',
+        'created': 'Awaiting (<5m)',
+    }
     for p in filtered:
         amt = p.get('priceInr') if p.get('priceInr') is not None else (int(p.get('amountPaise', 0)) // 100)
+        st_low = (p.get('status') or 'created').lower()
         writer.writerow([
             (p.get('createdAt') or '')[:19].replace('T', ' '),
             p.get('username') or '',
@@ -1158,7 +1173,8 @@ def admin_export_payments_csv():
             amt,
             p.get('orderId') or '',
             p.get('razorpayPaymentId') or '',
-            p.get('status') or 'created',
+            status_label_map.get(st_low, st_low),
+            p.get('failureReason') or p.get('statusReason') or '',
         ])
     return Response(
         buf.getvalue(),

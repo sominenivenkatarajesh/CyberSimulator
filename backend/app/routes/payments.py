@@ -15,6 +15,11 @@ from app.config import (
     ALLOW_DEMO_PAYMENTS,
 )
 from app.middleware.auth import require_auth, get_current_user_from_req
+from app.services.payment_lifecycle import (
+    PAYMENT_TIMEOUT_MINUTES,
+    PAYMENT_TIMEOUT_SECONDS,
+    expire_stale_payments,
+)
 from database.connection import get_db, get_in_memory_store
 from database.seed.course_levels import DEFAULT_LEVEL_PRICES, ACCESS_DAYS
 from database.seed.cyber_courses_catalog import ALL_40_METADATA
@@ -400,6 +405,24 @@ def _verify_razorpay_signature(order_id, payment_id, signature, secret):
     return hmac.compare_digest(expected, signature)
 
 
+def _fetch_razorpay_payment(payment_id):
+    """Best-effort Razorpay payment lookup to distinguish 'authorized' (on hold) from 'captured'."""
+    if not payment_id or not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET:
+        return None
+    auth_raw = f"{RAZORPAY_KEY_ID}:{RAZORPAY_KEY_SECRET}".encode('utf-8')
+    auth_b64 = base64.b64encode(auth_raw).decode('ascii')
+    req = urllib.request.Request(
+        f'https://api.razorpay.com/v1/payments/{payment_id}',
+        headers={'Authorization': f'Basic {auth_b64}'},
+        method='GET',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+    except Exception:
+        return None
+
+
 @payments_bp.route('/promotions', methods=['GET'])
 def list_active_promotions():
     promos = get_active_promotions()
@@ -445,7 +468,9 @@ def create_payment_order():
 
     price_inr, base_price_inr, discount_percent, best_promo = get_effective_level_price(slug, level)
     amount_paise = price_inr * 100
-    now_iso = datetime.datetime.utcnow().isoformat()
+    now_dt = datetime.datetime.utcnow()
+    now_iso = now_dt.isoformat()
+    expires_iso = (now_dt + datetime.timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)).isoformat()
     notes = {'username': username, 'courseSlug': slug, 'level': level}
 
     if RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
@@ -481,8 +506,10 @@ def create_payment_order():
         'accessDays': ACCESS_DAYS,
         'currency': 'INR',
         'status': 'created',
+        'amountOnHold': False,
         'isDemo': is_demo,
         'createdAt': now_iso,
+        'expiresAt': expires_iso,
     }
     db = get_db()
     if db is not None:
@@ -508,6 +535,8 @@ def create_payment_order():
         'isDemo': is_demo,
         'courseTitle': ALL_40_METADATA[slug]['title'],
         'level': level,
+        'expiresAt': expires_iso,
+        'timeoutSeconds': PAYMENT_TIMEOUT_SECONDS,
     })
 
 
@@ -555,17 +584,61 @@ def verify_payment():
         logger.warning('Invalid Razorpay signature for orderId=%s user=%s', order_id, username)
         return jsonify({'success': False, 'error': 'Invalid Razorpay payment signature.'}), 400
 
+    if order_rec.get('status') == 'refunded':
+        return jsonify({'success': False, 'error': 'This order was refunded and cannot be re-verified.'}), 400
+
+    if not order_rec.get('isDemo') and RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
+        gw_pay = _fetch_razorpay_payment(payment_id)
+        if gw_pay and (gw_pay.get('status') or '').lower() == 'authorized' and not gw_pay.get('captured'):
+            now_iso = datetime.datetime.utcnow().isoformat()
+            hold_reason = 'Amount authorized and on hold awaiting gateway capture.'
+            if db is not None:
+                db.payments.update_one(
+                    {'orderId': order_id},
+                    {'$set': {
+                        'razorpayPaymentId': payment_id,
+                        'status': 'processing',
+                        'amountOnHold': True,
+                        'statusReason': hold_reason,
+                        'holdAt': now_iso,
+                        'updatedAt': now_iso,
+                    }},
+                )
+            else:
+                order_rec['razorpayPaymentId'] = payment_id
+                order_rec['status'] = 'processing'
+                order_rec['amountOnHold'] = True
+                order_rec['statusReason'] = hold_reason
+                order_rec['holdAt'] = now_iso
+                order_rec['updatedAt'] = now_iso
+            from app.routes.admin_analytics import invalidate_analytics_cache
+            invalidate_analytics_cache()
+            return jsonify({
+                'success': True,
+                'status': 'processing',
+                'amountOnHold': True,
+                'message': hold_reason,
+            }), 202
+
     now_iso = datetime.datetime.utcnow().isoformat()
     try:
         if db is not None:
             db.payments.update_one(
                 {'orderId': order_id},
-                {'$set': {'razorpayPaymentId': payment_id, 'status': 'paid', 'verifiedAt': now_iso}}
+                {'$set': {
+                    'razorpayPaymentId': payment_id,
+                    'status': 'paid',
+                    'amountOnHold': False,
+                    'verifiedAt': now_iso,
+                    'updatedAt': now_iso,
+                }}
             )
         else:
             order_rec['razorpayPaymentId'] = payment_id
             order_rec['status'] = 'paid'
+            order_rec['amountOnHold'] = False
             order_rec['verifiedAt'] = now_iso
+            order_rec['updatedAt'] = now_iso
 
         purchase = grant_or_renew_level_access(
             username,
@@ -588,6 +661,57 @@ def verify_payment():
     })
 
 
+@payments_bp.route('/client-failed', methods=['POST'])
+@require_auth
+def report_client_payment_failed():
+    user = get_current_user_from_req()
+    username = user.get('username')
+    data = request.get_json(silent=True) or {}
+    order_id = str(data.get('orderId') or '').strip()
+    payment_id = str(data.get('paymentId') or '').strip()
+    reason = str(data.get('failureReason') or 'Payment declined or cancelled during checkout.')[:240]
+
+    if not order_id:
+        return jsonify({'success': False, 'error': 'orderId is required.'}), 400
+
+    now_iso = datetime.datetime.utcnow().isoformat()
+    db = get_db()
+    if db is not None:
+        rec = db.payments.find_one({'orderId': order_id, 'username': username})
+        if not rec:
+            return jsonify({'success': False, 'error': 'Order not found.'}), 404
+        if (rec.get('status') or '').lower() in ('paid', 'refunded'):
+            return jsonify({'success': True, 'ignored': rec.get('status')})
+        updates = {
+            'status': 'failed',
+            'amountOnHold': False,
+            'failureReason': reason,
+            'failedAt': now_iso,
+            'updatedAt': now_iso,
+        }
+        if payment_id:
+            updates['razorpayPaymentId'] = payment_id
+        db.payments.update_one({'orderId': order_id}, {'$set': updates})
+    else:
+        payments_list = get_in_memory_store().get('payments', [])
+        rec = next((p for p in payments_list if p.get('orderId') == order_id and p.get('username') == username), None)
+        if not rec:
+            return jsonify({'success': False, 'error': 'Order not found.'}), 404
+        if (rec.get('status') or '').lower() in ('paid', 'refunded'):
+            return jsonify({'success': True, 'ignored': rec.get('status')})
+        rec['status'] = 'failed'
+        rec['amountOnHold'] = False
+        rec['failureReason'] = reason
+        rec['failedAt'] = now_iso
+        rec['updatedAt'] = now_iso
+        if payment_id:
+            rec['razorpayPaymentId'] = payment_id
+
+    from app.routes.admin_analytics import invalidate_analytics_cache
+    invalidate_analytics_cache()
+    return jsonify({'success': True, 'status': 'failed'})
+
+
 @payments_bp.route('/webhook', methods=['POST'])
 def razorpay_webhook():
     if not RAZORPAY_WEBHOOK_SECRET:
@@ -601,13 +725,58 @@ def razorpay_webhook():
 
     payload = json.loads(raw_body.decode('utf-8') or '{}')
     event = payload.get('event')
-    if event not in ('payment.captured', 'order.paid', 'payment.failed', 'refund.created', 'refund.processed', 'payment.refunded'):
+    if event not in (
+        'payment.authorized',
+        'payment.captured',
+        'order.paid',
+        'payment.failed',
+        'refund.created',
+        'refund.processed',
+        'payment.refunded',
+    ):
         return jsonify({'success': True, 'ignored': event})
 
     entity = payload.get('payload', {}).get('payment', {}).get('entity', {})
     refund_entity = payload.get('payload', {}).get('refund', {}).get('entity', {})
     payment_id = entity.get('id') or refund_entity.get('payment_id')
     order_id = entity.get('order_id')
+
+    if event == 'payment.authorized':
+        if not order_id:
+            return jsonify({'success': False, 'error': 'Missing order_id in authorized webhook.'}), 400
+        now_iso = datetime.datetime.utcnow().isoformat()
+        hold_reason = 'Amount authorized and on hold awaiting gateway capture.'
+        db = get_db()
+        if db is not None:
+            existing = db.payments.find_one({'orderId': order_id})
+            if existing and (existing.get('status') or '').lower() in ('paid', 'refunded'):
+                return jsonify({'success': True, 'ignored': f"already_{existing.get('status')}"})
+            upd = {
+                'status': 'processing',
+                'amountOnHold': True,
+                'statusReason': hold_reason,
+                'holdAt': now_iso,
+                'updatedAt': now_iso,
+            }
+            if payment_id:
+                upd['razorpayPaymentId'] = payment_id
+            db.payments.update_one({'orderId': order_id}, {'$set': upd})
+        else:
+            payments_list = get_in_memory_store().setdefault('payments', [])
+            rec = next((p for p in payments_list if p.get('orderId') == order_id), None)
+            if rec:
+                if (rec.get('status') or '').lower() in ('paid', 'refunded'):
+                    return jsonify({'success': True, 'ignored': f"already_{rec.get('status')}"})
+                if payment_id:
+                    rec['razorpayPaymentId'] = payment_id
+                rec['status'] = 'processing'
+                rec['amountOnHold'] = True
+                rec['statusReason'] = hold_reason
+                rec['holdAt'] = now_iso
+                rec['updatedAt'] = now_iso
+        from app.routes.admin_analytics import invalidate_analytics_cache
+        invalidate_analytics_cache()
+        return jsonify({'success': True, 'status': 'processing', 'amountOnHold': True})
 
     if event in ('refund.created', 'refund.processed', 'payment.refunded'):
         refund_id = refund_entity.get('id') or ''
@@ -624,6 +793,7 @@ def razorpay_webhook():
                     {'_id': rec['_id']},
                     {'$set': {
                         'status': 'refunded',
+                        'amountOnHold': False,
                         'refundId': refund_id,
                         'refundAmountPaise': refund_amount_paise or rec.get('amountPaise', 0),
                         'refundedAt': now_iso,
@@ -649,6 +819,8 @@ def razorpay_webhook():
                         pur['status'] = 'refunded'
                         pur['expiryDate'] = now_iso
                         pur['updatedAt'] = now_iso
+        from app.routes.admin_analytics import invalidate_analytics_cache
+        invalidate_analytics_cache()
         return jsonify({'success': True, 'status': 'refunded', 'refundId': refund_id})
 
     if event == 'payment.failed':
@@ -663,15 +835,16 @@ def razorpay_webhook():
                 return jsonify({'success': True, 'ignored': 'already_paid'})
             if existing and existing.get('status') == 'failed' and existing.get('razorpayPaymentId') == payment_id:
                 return jsonify({'success': True, 'duplicate': True})
-            db.payments.update_one(
-                {'orderId': order_id},
-                {'$set': {
-                    'razorpayPaymentId': payment_id,
-                    'status': 'failed',
-                    'failureReason': failure_reason,
-                    'updatedAt': now_iso,
-                }}
-            )
+            upd = {
+                'status': 'failed',
+                'amountOnHold': False,
+                'failureReason': failure_reason,
+                'failedAt': now_iso,
+                'updatedAt': now_iso,
+            }
+            if payment_id:
+                upd['razorpayPaymentId'] = payment_id
+            db.payments.update_one({'orderId': order_id}, {'$set': upd})
         else:
             payments_list = get_in_memory_store().setdefault('payments', [])
             rec = next((p for p in payments_list if p.get('orderId') == order_id), None)
@@ -680,10 +853,15 @@ def razorpay_webhook():
                     return jsonify({'success': True, 'ignored': 'already_paid'})
                 if rec.get('status') == 'failed' and rec.get('razorpayPaymentId') == payment_id:
                     return jsonify({'success': True, 'duplicate': True})
-                rec['razorpayPaymentId'] = payment_id
+                if payment_id:
+                    rec['razorpayPaymentId'] = payment_id
                 rec['status'] = 'failed'
+                rec['amountOnHold'] = False
                 rec['failureReason'] = failure_reason
+                rec['failedAt'] = now_iso
                 rec['updatedAt'] = now_iso
+        from app.routes.admin_analytics import invalidate_analytics_cache
+        invalidate_analytics_cache()
         return jsonify({'success': True, 'status': 'failed'})
 
     notes = entity.get('notes') or {}
@@ -702,7 +880,13 @@ def razorpay_webhook():
         now_iso = datetime.datetime.utcnow().isoformat()
         db.payments.update_one(
             {'orderId': order_id},
-            {'$set': {'razorpayPaymentId': payment_id, 'status': 'paid', 'verifiedAt': now_iso}},
+            {'$set': {
+                'razorpayPaymentId': payment_id,
+                'status': 'paid',
+                'amountOnHold': False,
+                'verifiedAt': now_iso,
+                'updatedAt': now_iso,
+            }},
             upsert=True
         )
     else:
@@ -715,9 +899,13 @@ def razorpay_webhook():
         if rec:
             rec['razorpayPaymentId'] = payment_id
             rec['status'] = 'paid'
+            rec['amountOnHold'] = False
             rec['verifiedAt'] = now_iso
+            rec['updatedAt'] = now_iso
 
     grant_or_renew_level_access(username, course_slug, level, payment_id, entity.get('amount', 0))
+    from app.routes.admin_analytics import invalidate_analytics_cache
+    invalidate_analytics_cache()
     return jsonify({'success': True})
 
 
@@ -727,6 +915,7 @@ def get_payment_history():
     user = get_current_user_from_req()
     username = user.get('username')
     db = get_db()
+    expire_stale_payments(db)
     if db is not None:
         purchases = [
             {k: v for k, v in p.items() if k != '_id'}

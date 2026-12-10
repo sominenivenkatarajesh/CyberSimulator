@@ -262,16 +262,16 @@ export function PaymentDonutCard({ stats = {} }) {
   const [hoveredSeg, setHoveredSeg] = useState(null);
   const paid = Number(stats.paid || 0);
   const failed = Number(stats.failed || 0);
-  const pending = Number(stats.pending || 0);
+  const processing = Number(stats.processing ?? stats.pending ?? 0);
   const refunded = Number(stats.refunded || 0);
-  const total = Math.max(1, paid + failed + pending + refunded);
-  const hasAny = paid + failed + pending + refunded > 0;
+  const total = Math.max(1, paid + failed + processing + refunded);
+  const hasAny = paid + failed + processing + refunded > 0;
 
   const r = 42;
   const c = 2 * Math.PI * r;
   const segments = [
-    { label: 'Paid', count: paid, color: '#00ff9c' },
-    { label: 'Pending', count: pending, color: '#f59e0b' },
+    { label: 'Success', count: paid, color: '#00ff9c' },
+    { label: 'Processing (Hold)', count: processing, color: '#f59e0b' },
     { label: 'Failed', count: failed, color: '#fb7185' },
     { label: 'Refunded', count: refunded, color: '#a855f7' },
   ];

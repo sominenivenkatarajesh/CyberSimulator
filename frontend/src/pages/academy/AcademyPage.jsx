@@ -330,7 +330,20 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
           body: JSON.stringify(rzpPayload),
         });
         const vData = await vRes.json();
-        if (vRes.ok && vData.success) {
+        if (vRes.status === 202 || vData.status === 'processing') {
+          invalidateCache('payments:');
+          setPayMsg({ type: 'ok', text: vData.message || 'Amount is on hold awaiting capture.' });
+          setPaymentModal({
+            status: 'processing',
+            amountOnHold: true,
+            level: lvl,
+            amountInr: orderData.priceInr || orderData.amountInr || expectedPrice,
+            courseTitle: orderData.courseTitle || metadata?.title || academyId,
+            orderId: orderData.orderId,
+            paymentId: rzpPayload.razorpay_payment_id,
+            message: vData.message || 'Payment authorized: amount is currently on hold awaiting capture.',
+          });
+        } else if (vRes.ok && vData.success) {
           setAccessLevels(vData.levels || {});
           invalidateCache(`academy:${normId}`);
           invalidateCache('courses:list');
@@ -406,6 +419,17 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
       });
       rzp.on('payment.failed', (resp) => {
         const reason = resp?.error?.description || resp?.error?.reason || 'Payment was declined or cancelled.';
+        const failedPayId = resp?.error?.metadata?.payment_id || '';
+        fetch('/api/payments/client-failed', {
+          method: 'POST',
+          headers: authHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({
+            orderId: orderData.orderId,
+            paymentId: failedPayId,
+            failureReason: reason,
+          }),
+        }).catch(() => {});
         setPayMsg({ type: 'err', text: reason });
         setPaymentModal({
           status: 'failed',
@@ -768,7 +792,9 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
                   <Loader2 className="w-7 h-7 text-[#00e5ff] animate-spin" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Processing Payment</h3>
+                  <h3 className="text-lg font-bold text-white">
+                    {paymentModal.amountOnHold ? 'Payment Processing (Amount on Hold)' : 'Processing Payment'}
+                  </h3>
                   <p className="text-xs text-[#8899A6] mt-1">{paymentModal.message}</p>
                 </div>
                 <div className="rounded-lg bg-[#070B14] border border-white/10 p-3 text-xs text-left space-y-1">
@@ -785,6 +811,25 @@ export default function AcademyPage({ academyId: propAcademyId, basePath, backTo
                     <span className="text-white font-bold">₹{paymentModal.amountInr} INR</span>
                   </div>
                 </div>
+                {paymentModal.amountOnHold && (
+                  <div className="flex gap-2.5 pt-1">
+                    <button
+                      onClick={() => setPaymentModal(null)}
+                      className="flex-1 py-2.5 rounded-lg border border-white/15 bg-[#070B14] text-xs text-white hover:border-[#00e5ff]"
+                    >
+                      Close
+                    </button>
+                    <button
+                      onClick={() => {
+                        setPaymentModal(null);
+                        navigate('/payments');
+                      }}
+                      className="flex-1 py-2.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-bold hover:bg-amber-400/30"
+                    >
+                      View History
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

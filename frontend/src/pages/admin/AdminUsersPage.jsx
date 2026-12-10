@@ -385,8 +385,24 @@ export default function AdminUsersPage() {
                       </div>
                       <div className="text-right tabular-nums">
                         <span className="text-white font-semibold mr-2">₹{pay.priceInr ?? Math.round((pay.amountPaise || 0) / 100)}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase ${pay.status === 'paid' ? 'bg-[#00ff9c]/10 text-[#00ff9c]' : pay.status === 'failed' ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-400/10 text-amber-300'}`}>
-                          {pay.status}
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase ${
+                          pay.status === 'paid'
+                            ? 'bg-[#00ff9c]/10 text-[#00ff9c]'
+                            : pay.status === 'failed'
+                              ? 'bg-rose-500/15 text-rose-400'
+                              : pay.status === 'refunded'
+                                ? 'bg-purple-500/15 text-purple-300'
+                                : pay.status === 'processing'
+                                  ? 'bg-amber-400/10 text-amber-300'
+                                  : 'bg-cyan-500/10 text-cyan-300'
+                        }`}>
+                          {pay.status === 'paid'
+                            ? 'Success'
+                            : pay.status === 'processing'
+                              ? 'Processing (On Hold)'
+                              : pay.status === 'created'
+                                ? 'Awaiting (<5m)'
+                                : pay.status}
                         </span>
                       </div>
                     </div>

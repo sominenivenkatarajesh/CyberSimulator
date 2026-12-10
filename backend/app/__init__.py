@@ -13,6 +13,7 @@ from database.seed.academy_topics_data import seed_academy_topics
 from database.seed.cyber_courses_catalog import seed_40_courses_and_topics
 from database.seed.course_levels import seed_course_levels
 from database.seed.detection_questions import seed_detection_questions
+from app.services.payment_lifecycle import expire_stale_payments, start_payment_expiry_worker
 from app.routes.auth import auth_bp
 from app.routes.profile import profile_bp
 from app.routes.courses import courses_bp
@@ -62,6 +63,8 @@ def create_app():
     seed_40_courses_and_topics()
     seed_course_levels()
     seed_detection_questions()
+    expire_stale_payments(db)
+    start_payment_expiry_worker(interval_seconds=30)
 
     # 3. Rate Limiter
     limiter.init_app(app)

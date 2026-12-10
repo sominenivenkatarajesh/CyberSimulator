@@ -22,10 +22,17 @@ function formatDate(iso) {
 
 function StatusBadge({ status }) {
   const s = (status || '').toLowerCase();
-  if (s === 'paid') {
+  if (s === 'paid' || s === 'success') {
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#00ff9c]/10 text-[#00ff9c] border border-[#00ff9c]/30">
-        <CheckCircle2 className="w-3 h-3" /> Paid
+        <CheckCircle2 className="w-3 h-3" /> Success
+      </span>
+    );
+  }
+  if (s === 'processing') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/10 text-amber-300 border border-amber-400/30">
+        <Clock className="w-3 h-3" /> Processing (On Hold)
       </span>
     );
   }
@@ -44,8 +51,8 @@ function StatusBadge({ status }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/10 text-amber-300 border border-amber-400/30">
-      <Clock className="w-3 h-3" /> {status || 'Created'}
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-400/30">
+      <Clock className="w-3 h-3" /> Awaiting (&lt;5m)
     </span>
   );
 }
@@ -207,18 +214,24 @@ export default function PaymentHistoryPage() {
             Transaction History ({filteredPayments.length})
           </h2>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
-            {['all', 'paid', 'created', 'failed', 'refunded'].map((st) => (
+            {[
+              { key: 'all', label: 'All' },
+              { key: 'paid', label: 'Success' },
+              { key: 'processing', label: 'Processing (Hold)' },
+              { key: 'failed', label: 'Failed' },
+              { key: 'refunded', label: 'Refunded' },
+            ].map((tab) => (
               <button
-                key={st}
+                key={tab.key}
                 type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1 rounded-md border capitalize transition ${
-                  statusFilter === st
+                onClick={() => setStatusFilter(tab.key)}
+                className={`px-2.5 py-1 rounded-md border transition ${
+                  statusFilter === tab.key
                     ? 'bg-[#00e5ff]/15 border-[#00e5ff]/40 text-[#00e5ff] font-bold'
                     : 'bg-[#0B1221] border-white/10 text-[#8899A6] hover:text-white'
                 }`}
               >
-                {st}
+                {tab.label}
               </button>
             ))}
           </div>

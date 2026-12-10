@@ -171,7 +171,7 @@ export default function AdminOverviewPage() {
 
     { label: 'Total Revenue', value: `₹${s.totalRevenueInr ?? 0}`, trend: `${s.paymentSuccessRate ?? 0}% win`, sub: 'Verified Razorpay INR receipts', icon: IndianRupee, tone: 'emerald', to: '/admin/payments' },
     { label: 'Successful Payments', value: s.successfulPayments ?? 0, sub: 'Captured Razorpay orders', icon: CheckCircle2, tone: 'emerald', to: '/admin/payments?status=paid' },
-    { label: 'Pending / Failed', value: `${s.pendingPayments ?? 0} / ${s.failedPayments ?? 0}`, sub: `${s.pendingPayments ?? 0} awaiting · ${s.failedPayments ?? 0} failed`, icon: XCircle, tone: 'amber', to: '/admin/payments?status=failed' },
+    { label: 'Processing / Failed', value: `${s.processingPayments ?? s.pendingPayments ?? 0} / ${s.failedPayments ?? 0}`, sub: `${s.processingPayments ?? s.pendingPayments ?? 0} on hold · ${s.failedPayments ?? 0} failed`, icon: XCircle, tone: 'amber', to: '/admin/payments?status=failed' },
     { label: 'Refunds Issued', value: s.refundedPayments ?? 0, trend: `${s.refundRatePercent ?? 0}% rate`, sub: `₹${s.refundedAmountInr ?? 0} refunded`, icon: RotateCcw, tone: 'purple', to: '/admin/payments?status=refunded' },
 
     { label: 'Simulations Completed', value: s.totalSimulationsCompleted ?? 0, trend: `${s.simulationsCompletionRate ?? 0}% rate`, sub: `+${s.simulationsCompletedToday ?? 0} today · +${s.simulationsCompletedWeek ?? 0} week`, icon: Terminal, tone: 'purple', to: '/admin/simulators' },
@@ -183,7 +183,12 @@ export default function AdminOverviewPage() {
   const feedBadgeClass = (type, status) => {
     if (type === 'security') return 'bg-rose-500/15 text-rose-300 border-rose-500/35';
     if (type === 'signup') return 'bg-[#00ff9c]/10 text-[#00ff9c] border-[#00ff9c]/25';
-    if (type === 'payment') return status === 'failed' ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' : 'bg-[#00ff9c]/10 text-[#00ff9c] border-[#00ff9c]/25';
+    if (type === 'payment') {
+      if (status === 'failed') return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+      if (status === 'processing' || status === 'created') return 'bg-amber-400/15 text-amber-300 border-amber-400/30';
+      if (status === 'refunded') return 'bg-purple-500/15 text-purple-300 border-purple-400/30';
+      return 'bg-[#00ff9c]/10 text-[#00ff9c] border-[#00ff9c]/25';
+    }
     if (type === 'enrollment') return 'bg-purple-500/15 text-purple-300 border-purple-400/25';
     if (type === 'session') return 'bg-[#00e5ff]/10 text-[#00e5ff] border-[#00e5ff]/25';
     if (type === 'admin') return 'bg-rose-500/10 text-rose-300 border-rose-500/25';
